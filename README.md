@@ -59,7 +59,7 @@ Port 3300 FloppyGuard backend (Node.js, systemd unit: floppyguard-backend)
 
 - Backend: Express.js (`backend/index.js`), managed by systemd
 - Frontend: React 19 + Vite, built to `frontend/dist`, served by nginx on port 81
-- Database: MySQL, PostgreSQL or SQLite (configured via environment variables)
+- Database: MySQL/MariaDB, PostgreSQL or SQLite (configured via environment variables; without MySQL or PostgreSQL settings the backend uses SQLite at `/data/database.sqlite`)
 - Nginx configs: generated and written to `/data/nginx/`, loaded by the system nginx
 - Certificates: Let's Encrypt via certbot, stored in `/opt/npm/letsencrypt/`
 
@@ -68,12 +68,12 @@ Port 3300 FloppyGuard backend (Node.js, systemd unit: floppyguard-backend)
 ### Prerequisites
 
 - Debian 12/13 or Ubuntu 22.04+
-- Node.js 22.22.2+ with npm 12.0.2 and Yarn 1.22.22
+- Node.js 22.22.2+ with npm 12.0.2 and Yarn 1.22.22 (the installer installs exactly these npm and Yarn versions)
 - nginx (system package)
 - WireGuard tools (`wireguard-tools`)
 - nftables
 - fail2ban (optional but recommended)
-- MySQL or PostgreSQL (SQLite for dev/testing)
+- Optional: MySQL/MariaDB or PostgreSQL. Without them the backend uses SQLite, which is also what the installer configures by default.
 
 ### Quick install
 
@@ -121,7 +121,9 @@ nginx -t && nginx -s reload
 
 ### Environment variables
 
-Set these in the systemd unit file (`/etc/systemd/system/floppyguard-backend.service`):
+The installer writes these to `/var/www/floppyguard/backend/.env`, which the systemd unit loads via `EnvironmentFile`. With the manual installation, set them in the unit file (`/etc/systemd/system/floppyguard-backend.service`).
+
+The backend picks the database in this order: MySQL if `DB_MYSQL_HOST`, `DB_MYSQL_USER` and `DB_MYSQL_NAME` are set, otherwise PostgreSQL if `DB_POSTGRES_HOST`, `DB_POSTGRES_USER` and `DB_POSTGRES_NAME` are set, otherwise SQLite.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -130,7 +132,16 @@ Set these in the systemd unit file (`/etc/systemd/system/floppyguard-backend.ser
 | `DB_MYSQL_USER` | - | MySQL user |
 | `DB_MYSQL_PASSWORD` | - | MySQL password |
 | `DB_MYSQL_NAME` | - | MySQL database name |
-| `DB_SQLITE_FILE` | - | SQLite file path (alternative to MySQL, for dev/testing) |
+| `DB_MYSQL_SSL` | off | `true` = connect to MySQL over TLS |
+| `DB_MYSQL_SSL_REJECT_UNAUTHORIZED` | `true` | With TLS: reject server certificates that cannot be verified |
+| `DB_MYSQL_SSL_VERIFY_IDENTITY` | `true` | With TLS: check that the certificate matches the host name |
+| `DB_POSTGRES_HOST` | - | PostgreSQL host |
+| `DB_POSTGRES_PORT` | `5432` | PostgreSQL port |
+| `DB_POSTGRES_USER` | - | PostgreSQL user |
+| `DB_POSTGRES_PASSWORD` | - | PostgreSQL password |
+| `DB_POSTGRES_NAME` | - | PostgreSQL database name |
+| `DB_SQLITE_FILE` | `/data/database.sqlite` | SQLite file, used when neither MySQL nor PostgreSQL is configured |
+| `NODE_ENV` | - | Set to `production`. Otherwise the backend reads `config/default.json` (a development config) instead of these variables. |
 | `WG_CONF_DIR` | `/etc/wireguard` | WireGuard config directory |
 | `WG_HUB_HOST` | OS hostname | Public domain or IP (IPv4, or bracketed/bare IPv6) used as the WireGuard endpoint in peer and agent configs. The hub is authoritative: if you change it, every agent picks up the new endpoint on its next poll. |
 | `WG_DNS` | - | Default DNS for peer configs (comma-separated) |
@@ -138,7 +149,7 @@ Set these in the systemd unit file (`/etc/systemd/system/floppyguard-backend.ser
 | `CLOUDFLARE_DNS_IPV4` | detected public IPv4 | Optional A-record target; addresses entered under **Settings -> Cloudflare** take precedence. |
 | `CLOUDFLARE_DNS_IPV6` | detected public IPv6 | Optional AAAA-record target; addresses entered under **Settings -> Cloudflare** take precedence. |
 | `PORT` | `3300` | Backend listen port |
-| `SITE_ISOLATION_NFT_FILE` | `/etc/nftables.d/floppyguard-sites.nft` | Boot copy of the site isolation table ("Standorte untereinander"), rewritten after every apply |
+| `SITE_ISOLATION_NFT_FILE` | `/etc/nftables.d/floppyguard-sites.nft` | Boot copy of the site isolation table, rewritten after every apply |
 | `SITE_ISOLATION_BOOT_CONF` | `/etc/nftables.conf` | nftables boot config checked for the include of that file (warning `boot-include-missing`) |
 | `SITE_ISOLATION_DISABLED` | - | `true` = the backend never touches the site isolation table |
 
@@ -180,9 +191,9 @@ nginx -t && nginx -s reload
 
 See [docs/OPERATIONS.md](docs/OPERATIONS.md) for the full runbook.
 
-### Site isolation ("Standorte untereinander")
+### Site isolation
 
-Pairs of sites that must not reach each other are set on the **Freigaben** page. The hub enforces them in a dedicated nftables table `inet floppyguard_sites` (forward hook, priority `filter - 10`, policy accept, only drop rules). The backend replaces that table atomically (`nft -c -f`, then `nft -f`) on start-up, after every change and whenever the WireGuard links or networks change. It never touches any other table.
+Pairs of sites that must not reach each other are set on the **Ingress rules** page (German UI: **Freigaben**), in the section **Separation between sites (on the hub)**. The hub enforces them in a dedicated nftables table `inet floppyguard_sites` (forward hook, priority `filter - 10`, policy accept, only drop rules). The backend replaces that table atomically (`nft -c -f`, then `nft -f`) on start-up, after every change and whenever the WireGuard links or networks change. It never touches any other table.
 
 The table lives in the kernel, so it survives a backend restart. It does **not** survive a reboot or `systemctl restart nftables`, because `/etc/nftables.conf` starts with `flush ruleset`. For that reason the backend writes a boot copy to `/etc/nftables.d/floppyguard-sites.nft`. Add this line at the **end** of `/etc/nftables.conf`, after the existing tables:
 
@@ -198,28 +209,28 @@ mkdir -p /etc/nftables.d
 nft -c -f /etc/nftables.conf   # check only; never `nft -f` it at runtime (flush ruleset drops the WireGuard NAT)
 ```
 
-Until the include is in place, the Freigaben page shows the warning "Nach einem Neustart des Hubs greift die Trennung erst wieder, wenn FloppyGuard läuft".
+Until the include is in place, the Ingress rules page shows the warning "After a hub restart the separation only takes effect again once FloppyGuard is running".
 
 If the backend cannot read the links, it keeps every separation in place. Tunnel addresses fall back to the last known ones, a link that disappears keeps its last networks for one more apply, and if stored pairs exist but none of them matches a current site link, the previous table is kept and the page shows an error. IPv6 networks of a site are not covered (the table is IPv4 only) and are listed as a warning.
 
-Manual drop rules with `ip saddr`/`ip daddr` in *other* forward chains (for example a hand-written `ip saddr @site_x ip daddr @site_y drop` in `inet filter forward`) are detected and shown as "manuell getrennt" with the warning "Am Hub gibt es zusätzliche, manuell gesetzte Sperren außerhalb von FloppyGuard". The Freigaben tester reports them too. FloppyGuard cannot lift them: "Erlauben" only clears its own table.
+Manual drop rules with `ip saddr`/`ip daddr` in *other* forward chains (for example a hand-written `ip saddr @site_x ip daddr @site_y drop` in `inet filter forward`) are detected and shown as "separated by hand" with the warning "The hub has additional blocks set by hand outside FloppyGuard". The tester on the Ingress rules page reports them too. FloppyGuard cannot lift them: allowing the pair again only clears its own table.
 
 To move from manual rules to FloppyGuard, follow these steps in order:
 
 1. Deploy: run the frontend production build and restart the backend. The migration creates the empty `site_isolation` table, and start-up creates the empty table `inet floppyguard_sites` (policy accept, harmless).
-2. On the Freigaben page, use **In FloppyGuard übernehmen** in the warning about manual blocks, or separate the pair in the matrix.
+2. On the Ingress rules page, use **Take over into FloppyGuard** in the warning about manual blocks, or separate the pair in the matrix.
 3. Check that the hub has the pair: `nft list table inet floppyguard_sites` shows two `counter drop` rules.
 4. Only then remove the manual rules and sets from the live ruleset (`nft delete rule inet filter forward handle <n>`, `nft delete set inet filter <name>`) **and** from `/etc/nftables.conf`, and add the include above.
-5. Reload the page. The warning about manual blocks is gone, and the pair shows "getrennt".
+5. Reload the page. The warning about manual blocks is gone, and the pair shows "separated".
 
-### Direct links between sites ("Direktverbindungen")
+### Direct links between sites
 
-Two site agents can talk to each other through their own WireGuard tunnel instead of through the hub. The hub remains the source of the configuration and the automatic fallback. Set up direct links on the **Freigaben** page: site A listens (fixed public IP, UDP port forward on its router to the agent's LAN address, configured on the router itself), and site B dials A's address. Agents from script 1.6.0 on generate the key themselves and report only the public key.
+Two site agents can talk to each other through their own WireGuard tunnel instead of through the hub. The hub remains the source of the configuration and the automatic fallback. Set up direct links on the **Ingress rules** page, section **Direct links** (German UI: **Direktverbindungen**): site A listens (fixed public IP, UDP port forward on its router to the agent's LAN address, configured on the router itself), and site B dials A's address. Agents from script 1.6.0 on generate the key themselves and report only the public key.
 
 - Interface `fgd<id>`, with its own private /30 as transfer network.
 - The partner's networks go into routing table `52000+id`, which `ip rule pref 31000` looks up before the main table. The agent fills the table only while the link is healthy (handshake younger than 180 s and a ping to the partner's tunnel address every 10 s). After 3 failed checks it empties the table and the hub routes on `wgN` carry the traffic; after 3 successful checks it switches back. The hub routes themselves are never changed.
-- Each side routes those networks over the direct link that it reaches through the hub today (same ACL) and that the partner exports. NAT stays as on the hub path; tick "maskiert ausgehend" for a site that masquerades into the hub tunnel today.
-- The Freigaben (`FG_IN`) cover the direct interfaces too. A restricted gateway keeps a direct interface down while its filter does not cover it. Separated sites ("Standorte untereinander") never get an active direct link.
+- Each side routes those networks over the direct link that it reaches through the hub today (same ACL) and that the partner exports. NAT stays as on the hub path; tick "masquerades outgoing" for a site that masquerades into the hub tunnel today.
+- The ingress rules (`FG_IN`) cover the direct interfaces too. A restricted gateway keeps a direct interface down while its filter does not cover it. Sites separated by the site isolation never get an active direct link.
 - Install `conntrack` on the gateways so NATed flows survive a path switch. The health check needs `ping`.
 
 To go back, switch the link off or delete it. Both agents take the tunnel down on their next poll and all traffic goes through the hub again.
@@ -235,7 +246,7 @@ The Settings page shows the progress, which is also stored in `/var/lib/floppygu
 ### Prerequisites
 
 - Node.js 22.22.2+ with npm 12.0.2 and Yarn 1.22.22
-- MySQL (or SQLite for quick local dev)
+- MySQL, PostgreSQL or SQLite
 
 ### Backend
 
