@@ -9,6 +9,7 @@ const { default: accessListModel } = await import("../models/access_list.js");
 const { default: accessListAuthModel } = await import("../models/access_list_auth.js");
 const { default: accessListClientModel } = await import("../models/access_list_client.js");
 const { default: internalAuditLog } = await import("./audit-log.js");
+const { default: internalNginx } = await import("./nginx.js");
 
 const clients = [
 	{ directive: "allow", address: "10.0.0.5" },
@@ -64,6 +65,9 @@ test("access-list create inserts items and clients sequentially in order", async
 test("access-list update re-inserts items and clients sequentially in order", async (t) => {
 	const done = [];
 	mockInserts(t, done);
+	// update() always reloads nginx; keep the test hermetic (no real `nginx -t` / reload on CI runners)
+	const reload = t.mock.method(internalNginx, "reload", async () => true);
 	await internalAccessList.update(access, { id: 9, items: items(), clients });
 	assert.deepEqual(done, ["alice", "bob", "10.0.0.5", "10.0.0.0/24", "192.168.0.0/16"]);
+	assert.equal(reload.mock.callCount(), 1);
 });
