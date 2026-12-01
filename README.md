@@ -7,7 +7,7 @@
 > Nginx reverse proxy manager with WireGuard VPN management, a topology map of the VPN, remote agents and a hardened host-based runtime.
 
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.7.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.7.2-blue.svg)](CHANGELOG.md)
 [![CI](https://github.com/floppy007/floppyguard/actions/workflows/ci.yml/badge.svg)](https://github.com/floppy007/floppyguard/actions/workflows/ci.yml)
 
 ## What FloppyGuard is for
