@@ -25,6 +25,9 @@ jobs:
         working-directory: backend
         run: yarn install --frozen-lockfile
 
+      - name: Security floor
+        run: node scripts/check-dependency-floor.mjs backend
+
       - name: Lint
         working-directory: backend
         run: yarn lint
@@ -52,6 +55,9 @@ jobs:
         working-directory: frontend
         run: yarn install --frozen-lockfile
 
+      - name: Security floor
+        run: node scripts/check-dependency-floor.mjs frontend
+
       - name: Lint
         working-directory: frontend
         run: yarn lint
@@ -75,6 +81,9 @@ jobs:
       - name: Install dependencies
         working-directory: test
         run: yarn install --frozen-lockfile
+
+      - name: Security floor
+        run: node scripts/check-dependency-floor.mjs test
 
       - name: Lint OpenAPI spec
         working-directory: test
