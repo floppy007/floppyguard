@@ -5,6 +5,62 @@ This project diverges from upstream nginx-proxy-manager starting at v1.0.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.7.2] - 2026-12-01
+
+Dependency security update: all open Dependabot findings closed, and installs/updates can no longer fall back below the patched versions. Agent script stays at 1.6.1 (unchanged).
+
+### English
+
+#### Security
+
+- **react-router / react-router-dom** 7.18.4 -> 7.18.5 (frontend; 2× high, 1× medium). Pinned exactly, `react-router` additionally via `resolutions`.
+- **lodash** minimum raised to `^4.18.1` in the OpenAPI test tooling (`test/`) and pinned via `resolutions` (installed version was already 4.18.1).
+- Backend was already on the patched versions (`liquidjs` 10.30.0, `basic-ftp` 6.2.6, `lodash` 4.18.1); the open Dependabot entries for it were stale.
+- **New security floor check** `scripts/check-dependency-floor.mjs`: runs right after every dependency install in `install.sh`, the in-app updater (`update.sh`, a failure rolls the update back) and CI. It fails when any installed copy (nested ones included) of `liquidjs`, `basic-ftp`, `lodash`, `react-router` or `react-router-dom` is older than its patched version.
+- **install.sh:** dependency installs stay strictly on the lockfiles (`--frozen-lockfile`) and no longer hide their errors; a failed install now stops the installation with a clear message.
+
+#### Dependencies
+
+- Frontend: `@tabler/icons-react` 3.49.0 -> 3.53.0 (pinned), `@tanstack/react-query` 5.104.5 -> 5.108.4, `react-toastify` 11.1.0 -> 11.2.0 (Dependabot #25).
+- Frontend dev: `vite-plugin-checker` 0.12.0 -> 1.1.0 (Dependabot #26; needs Node 22.22+, only `checker({ typescript: true })` is used).
+- CI: `actions/checkout` 4.2.2 -> 7.0.1, `actions/setup-node` 4.4.0 -> 7.1.0, `actions/stale` 9.1.0 -> 11.0.0 (Dependabot #9, #10, #11; all run on Node 24).
+- Backend: `better-sqlite3` 12.11.1 -> 13.2.0 (N-API rewrite, prebuilt binaries now ship inside the package; checked against a copy of the live rate-limit database and a fresh SQLite database with all 41 migrations, identical schema to 12.x), `express-fileupload` 1.5.2 -> 1.6.0 (ReDoS fix), `nodemailer` 10.1.7 -> 10.6.1, `otplib` 13.5.0 -> 13.6.0, `liquidjs` 10.30.0 -> 10.30.1, `proxy-agent` 8.0.2 -> 8.0.3; dev: `@biomejs/biome` 2.6.9, `chalk` 6.0.1.
+- Frontend: `react-router` / `react-router-dom` 7.18.7, `@tabler/core` 1.7.5, `@uiw/react-textarea-code-editor` 3.1.3, `country-flag-icons` 1.6.20, `d3-geo` 3.1.2; dev: `@biomejs/biome` 2.6.9, `@formatjs/cli` 6.23.0, `@types/react` 19.3.1, `playwright` 1.65.1, `sass` 1.108.2, `postcss` 8.5.33 and the testing-library patches.
+- Test tooling (`test/`, not shipped): `axios` 1.21.1, `cypress` 15.21.2, `eslint` 10.15.0, `chalk` 6.0.1; security fixes for `brace-expansion`, `cross-spawn`, `follow-redirects`, `glob`, `minimatch`, `serialize-javascript`, `systeminformation` and `ws` via `resolutions`. `mocha` stays on 11 (12 breaks `cypress-multi-reporters`), `cypress` stays on 15 (16 not testable without the e2e stack), `@quobix/vacuum` stays on 0.24 (newer versions need Node 24.16).
+- Docs (`docs/`, not shipped): `vite` 6.4.6 and `vue` 3.5.46 via `resolutions`.
+- Dependabot: weekly bundled PRs for backend and frontend (security, minor/patch, major), monthly bundled PRs for test, docs and GitHub Actions; majors (and `@quobix/vacuum` from 0.30, Node 24 only) are not proposed for test and docs and are taken over by hand. The stale `/docker` entry was removed.
+- Security floor check extended to `express-fileupload` and the patched test tooling packages.
+
+#### Tests
+
+- The access-list update test no longer calls the real `nginx -t` (CI runners failed on `/run/nginx.pid`).
+
+### Deutsch
+
+#### Sicherheit
+
+- **react-router / react-router-dom** 7.18.4 -> 7.18.5 (Frontend; 2× hoch, 1× mittel). Exakt festgelegt, `react-router` zusätzlich per `resolutions`.
+- **lodash** im OpenAPI-Testwerkzeug (`test/`) mindestens `^4.18.1` und per `resolutions` festgelegt (installiert war bereits 4.18.1).
+- Das Backend war schon auf den sicheren Versionen (`liquidjs` 10.30.0, `basic-ftp` 6.2.6, `lodash` 4.18.1); die offenen Dependabot-Einträge dazu waren veraltet.
+- **Neue Versionsboden-Prüfung** `scripts/check-dependency-floor.mjs`: läuft direkt nach jeder Paketinstallation in `install.sh`, im App-Updater (`update.sh`, ein Fehler rollt das Update zurück) und in der CI. Sie bricht ab, sobald eine installierte Kopie (auch verschachtelt) von `liquidjs`, `basic-ftp`, `lodash`, `react-router` oder `react-router-dom` älter als die gepatchte Version ist.
+- **install.sh:** Pakete werden weiterhin strikt nach Lockfile installiert (`--frozen-lockfile`), Fehler werden nicht mehr verschluckt; eine fehlgeschlagene Installation bricht mit klarer Meldung ab.
+
+#### Abhängigkeiten
+
+- Frontend: `@tabler/icons-react` 3.49.0 -> 3.53.0 (fest), `@tanstack/react-query` 5.104.5 -> 5.108.4, `react-toastify` 11.1.0 -> 11.2.0 (Dependabot #25).
+- Frontend (Entwicklung): `vite-plugin-checker` 0.12.0 -> 1.1.0 (Dependabot #26; braucht Node 22.22+, genutzt wird nur `checker({ typescript: true })`).
+- CI: `actions/checkout` 4.2.2 -> 7.0.1, `actions/setup-node` 4.4.0 -> 7.1.0, `actions/stale` 9.1.0 -> 11.0.0 (Dependabot #9, #10, #11; alle auf Node 24).
+- Backend: `better-sqlite3` 12.11.1 -> 13.2.0 (N-API-Neufassung, fertige Binärdateien liegen jetzt im Paket; geprüft an einer Kopie der Live-Rate-Limit-Datenbank und an einer frischen SQLite-Datenbank mit allen 41 Migrationen, Schema identisch zu 12.x), `express-fileupload` 1.5.2 -> 1.6.0 (ReDoS-Fix), `nodemailer` 10.1.7 -> 10.6.1, `otplib` 13.5.0 -> 13.6.0, `liquidjs` 10.30.0 -> 10.30.1, `proxy-agent` 8.0.2 -> 8.0.3; Entwicklung: `@biomejs/biome` 2.6.9, `chalk` 6.0.1.
+- Frontend: `react-router` / `react-router-dom` 7.18.7, `@tabler/core` 1.7.5, `@uiw/react-textarea-code-editor` 3.1.3, `country-flag-icons` 1.6.20, `d3-geo` 3.1.2; Entwicklung: `@biomejs/biome` 2.6.9, `@formatjs/cli` 6.23.0, `@types/react` 19.3.1, `playwright` 1.65.1, `sass` 1.108.2, `postcss` 8.5.33 und die testing-library-Patches.
+- Testwerkzeug (`test/`, nicht ausgeliefert): `axios` 1.21.1, `cypress` 15.21.2, `eslint` 10.15.0, `chalk` 6.0.1; Sicherheitsfixes für `brace-expansion`, `cross-spawn`, `follow-redirects`, `glob`, `minimatch`, `serialize-javascript`, `systeminformation` und `ws` per `resolutions`. `mocha` bleibt auf 11 (12 bricht `cypress-multi-reporters`), `cypress` bleibt auf 15 (16 ohne E2E-Umgebung nicht testbar), `@quobix/vacuum` bleibt auf 0.24 (neuere brauchen Node 24.16).
+- Doku (`docs/`, nicht ausgeliefert): `vite` 6.4.6 und `vue` 3.5.46 per `resolutions`.
+- Dependabot: wöchentlich gebündelte PRs für Backend und Frontend (Sicherheit, Minor/Patch, Major), monatlich gebündelte PRs für test, docs und GitHub Actions; Hauptversionen (und `@quobix/vacuum` ab 0.30, nur Node 24) werden für test und docs nicht vorgeschlagen und von Hand übernommen. Der veraltete `/docker`-Eintrag ist entfernt.
+- Versionsboden-Prüfung um `express-fileupload` und die gepatchten Testwerkzeug-Pakete erweitert.
+
+#### Tests
+
+- Der Zugriffslisten-Update-Test ruft kein echtes `nginx -t` mehr auf (CI-Runner scheiterten an `/run/nginx.pid`).
+
 ## [2.7.1] - 2026-11-27
 
 Security baseline (F-42): real client IPs for the admin UI, no more forgeable visitor IPs from internal networks, no secrets in host data or the audit log, single-use 2FA codes, strict CSP for the admin UI, patched dependencies. Agent script stays at 1.6.1 (unchanged, no fleet re-download).
