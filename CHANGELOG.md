@@ -5,6 +5,50 @@ This project diverges from upstream nginx-proxy-manager starting at v1.0.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.7.2] - 2026-12-01
+
+Dependency security update: all open Dependabot findings closed, and installs/updates can no longer fall back below the patched versions. Agent script stays at 1.6.1 (unchanged).
+
+### English
+
+#### Security
+
+- **react-router / react-router-dom** 7.18.4 -> 7.18.5 (frontend; 2× high, 1× medium). Pinned exactly, `react-router` additionally via `resolutions`.
+- **lodash** minimum raised to `^4.18.1` in the OpenAPI test tooling (`test/`) and pinned via `resolutions` (installed version was already 4.18.1).
+- Backend was already on the patched versions (`liquidjs` 10.30.0, `basic-ftp` 6.2.6, `lodash` 4.18.1); the open Dependabot entries for it were stale.
+- **New security floor check** `scripts/check-dependency-floor.mjs`: runs right after every dependency install in `install.sh`, the in-app updater (`update.sh`, a failure rolls the update back) and CI. It fails when any installed copy (nested ones included) of `liquidjs`, `basic-ftp`, `lodash`, `react-router` or `react-router-dom` is older than its patched version.
+- **install.sh:** dependency installs stay strictly on the lockfiles (`--frozen-lockfile`) and no longer hide their errors; a failed install now stops the installation with a clear message.
+
+#### Dependencies
+
+- Frontend: `@tabler/icons-react` 3.49.0 -> 3.53.0 (pinned), `@tanstack/react-query` 5.104.5 -> 5.108.4, `react-toastify` 11.1.0 -> 11.2.0 (Dependabot #25).
+- Frontend dev: `vite-plugin-checker` 0.12.0 -> 1.1.0 (Dependabot #26; needs Node 22.22+, only `checker({ typescript: true })` is used).
+- CI: `actions/checkout` 4.2.2 -> 7.0.1, `actions/setup-node` 4.4.0 -> 7.1.0, `actions/stale` 9.1.0 -> 11.0.0 (Dependabot #9, #10, #11; all run on Node 24).
+
+#### Tests
+
+- The access-list update test no longer calls the real `nginx -t` (CI runners failed on `/run/nginx.pid`).
+
+### Deutsch
+
+#### Sicherheit
+
+- **react-router / react-router-dom** 7.18.4 -> 7.18.5 (Frontend; 2× hoch, 1× mittel). Exakt festgelegt, `react-router` zusätzlich per `resolutions`.
+- **lodash** im OpenAPI-Testwerkzeug (`test/`) mindestens `^4.18.1` und per `resolutions` festgelegt (installiert war bereits 4.18.1).
+- Das Backend war schon auf den sicheren Versionen (`liquidjs` 10.30.0, `basic-ftp` 6.2.6, `lodash` 4.18.1); die offenen Dependabot-Einträge dazu waren veraltet.
+- **Neue Versionsboden-Prüfung** `scripts/check-dependency-floor.mjs`: läuft direkt nach jeder Paketinstallation in `install.sh`, im App-Updater (`update.sh`, ein Fehler rollt das Update zurück) und in der CI. Sie bricht ab, sobald eine installierte Kopie (auch verschachtelt) von `liquidjs`, `basic-ftp`, `lodash`, `react-router` oder `react-router-dom` älter als die gepatchte Version ist.
+- **install.sh:** Pakete werden weiterhin strikt nach Lockfile installiert (`--frozen-lockfile`), Fehler werden nicht mehr verschluckt; eine fehlgeschlagene Installation bricht mit klarer Meldung ab.
+
+#### Abhängigkeiten
+
+- Frontend: `@tabler/icons-react` 3.49.0 -> 3.53.0 (fest), `@tanstack/react-query` 5.104.5 -> 5.108.4, `react-toastify` 11.1.0 -> 11.2.0 (Dependabot #25).
+- Frontend (Entwicklung): `vite-plugin-checker` 0.12.0 -> 1.1.0 (Dependabot #26; braucht Node 22.22+, genutzt wird nur `checker({ typescript: true })`).
+- CI: `actions/checkout` 4.2.2 -> 7.0.1, `actions/setup-node` 4.4.0 -> 7.1.0, `actions/stale` 9.1.0 -> 11.0.0 (Dependabot #9, #10, #11; alle auf Node 24).
+
+#### Tests
+
+- Der Zugriffslisten-Update-Test ruft kein echtes `nginx -t` mehr auf (CI-Runner scheiterten an `/run/nginx.pid`).
+
 ## [2.7.1] - 2026-11-27
 
 Security baseline (F-42): real client IPs for the admin UI, no more forgeable visitor IPs from internal networks, no secrets in host data or the audit log, single-use 2FA codes, strict CSP for the admin UI, patched dependencies. Agent script stays at 1.6.1 (unchanged, no fleet re-download).

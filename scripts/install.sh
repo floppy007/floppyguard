@@ -162,11 +162,16 @@ clone_or_update() {
 }
 
 build() {
+    # Strictly from the lockfiles (never re-resolved), errors stay visible.
     info "Installing backend dependencies..."
-    (cd "${INSTALL_DIR}/backend" && yarn install --frozen-lockfile --silent 2>/dev/null)
+    (cd "${INSTALL_DIR}/backend" && yarn install --frozen-lockfile --silent) || die "Backend dependencies could not be installed from backend/yarn.lock"
 
     info "Installing frontend dependencies..."
-    (cd "${INSTALL_DIR}/frontend" && yarn install --frozen-lockfile --silent 2>/dev/null)
+    (cd "${INSTALL_DIR}/frontend" && yarn install --frozen-lockfile --silent) || die "Frontend dependencies could not be installed from frontend/yarn.lock"
+
+    # Refuse to continue when a package with a known security fix is older than its patched version.
+    node "${INSTALL_DIR}/scripts/check-dependency-floor.mjs" backend frontend || die "Installed dependencies are below the security minimum (see above)"
+    ok "Dependencies match the lockfiles and the security minimums"
 
     info "Building frontend..."
     (cd "${INSTALL_DIR}/frontend" && yarn build)

@@ -306,6 +306,9 @@ write_status "running" "backend-dependencies" "Installing locked backend depende
 write_status "running" "frontend-dependencies" "Installing locked frontend dependencies."
 (cd frontend && corepack yarn install --frozen-lockfile)
 
+write_status "running" "dependency-floor" "Checking installed dependencies against the security minimums."
+node scripts/check-dependency-floor.mjs backend frontend
+
 write_status "running" "frontend-build" "Building the frontend."
 (cd frontend && corepack yarn build)
 
