@@ -37,6 +37,25 @@ nginx -t && nginx -s reload
 - **Security-Header der Oberfläche:** In `location /` und `location = /index.html` (nginx erbt `add_header` nicht in Locations mit eigenem `add_header`) dieselbe CSP wie die API: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`, dazu `X-Frame-Options DENY`, `nosniff`, `Referrer-Policy strict-origin-when-cross-origin`. Darum keine Inline-Skripte in `frontend/index.html` – das Start-Skript liegt in `frontend/public/boot.js`.
 - Prüfen: `curl -sI https://proxy.comnic.de/ | grep -i content-security` und in `/data/logs/admin_access.log` stehen echte IPs statt `127.0.0.1`.
 
+## fail2ban-Jails (Hub, nicht im Repo)
+
+fail2ban ist auf dem Hub von Hand eingerichtet (`/etc/fail2ban/jail.local`, `/etc/fail2ban/jail.d/`, `/etc/fail2ban/filter.d/`). Sperr-Aktion überall `nftables` (eigene Tabelle `inet f2b-table`, nur die genannten Ports). Nie `nft -f` zum Aufräumen verwenden, Sperren nur über `fail2ban-client`.
+
+| Jail | Log | Filter (Kern) | Regel |
+|---|---|---|---|
+| `floppyguard-auth` | `/data/logs/admin_access.log` | `POST /api/tokens` mit 401/403 | 10 in 5 min -> 1 h, Port 81 |
+| `nginx-admin-botscan` | `/data/logs/admin_access.log` | Scanner-Pfade | 5 in 10 min -> 24 h, Port 81 |
+| `seerr-auth` | `/data/logs/proxy-host-30_access.log` | `POST /api/v1/auth/local` oder `/api/v1/auth/jellyfin` mit 401/403 | 5 in 10 min -> 1 h, Ports 80/443 |
+| `sshd` | systemd-Journal | Standard | 5 -> 24 h |
+
+**`seerr-auth`** (seit 02.12.2026): schützt Seerr (`overseerr.comnic.de`, FloppyGuard-Proxy-Host 30) gegen Passwort-Raten, seit F-66 melden sich Emby-Nutzer dort mit ihrem Emby-Passwort an. Seerr antwortet bei falschem Passwort mit `403 {"message":"Access denied."}`. Plex-Anmeldungen (`/api/v1/auth/plex`, Token von plex.tv) werden nicht gezählt. Der Proxy-Host selbst bleibt FloppyGuard-verwaltet und wird dafür nicht geändert; ändert sich seine ID, `logpath` im Jail anpassen.
+
+- Dateien: `/etc/fail2ban/filter.d/seerr-auth.conf`, `/etc/fail2ban/jail.d/seerr-auth.conf`.
+- Ausgenommen (`ignoreip`): `127.0.0.1/8`, `::1`, `88.134.46.116` (Florian), Hetzner `95.216.66.192/26` und `2a01:4f9:2b:307::/64`, VPN/Ops `10.10.0.0/24`, `10.10.10.0/24`, `10.3.10.0/24`, `192.168.11.0/24`.
+- Filter prüfen: `fail2ban-regex /data/logs/proxy-host-30_access.log /etc/fail2ban/filter.d/seerr-auth.conf`
+- Status und Entsperren: `fail2ban-client status seerr-auth`, `fail2ban-client set seerr-auth unbanip <IP>`
+- Nach Änderungen: `fail2ban-client -t && fail2ban-client reload` (bestehende Sperren bleiben erhalten).
+
 ## View Logs
 
 ```bash
