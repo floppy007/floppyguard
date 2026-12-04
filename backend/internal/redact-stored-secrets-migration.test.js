@@ -4,7 +4,7 @@ import knexFactory from "knex";
 import { up } from "../migrations/20261127120000_redact_stored_secrets.js";
 
 test("migration strips DNS credentials from hosts and redacts audit-log secrets", async () => {
-	const knex = knexFactory({ client: "sqlite3", connection: { filename: ":memory:" }, useNullAsDefault: true });
+	const knex = knexFactory({ client: "better-sqlite3", connection: { filename: ":memory:" }, useNullAsDefault: true });
 	try {
 		for (const t of ["proxy_host", "redirection_host", "dead_host", "audit_log"]) {
 			await knex.schema.createTable(t, (tb) => {

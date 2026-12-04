@@ -5,6 +5,34 @@ This project diverges from upstream nginx-proxy-manager starting at v1.0.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.7.3] - 2026-12-04
+
+node-tar security fixes (F-77): all 20 Dependabot alerts for `tar` 7.5.22 closed. Agent script stays at 1.6.1 (unchanged).
+
+### English
+
+#### Security
+
+- **Backend:** removed the unused `sqlite3` package. FloppyGuard uses `better-sqlite3` for SQLite (the configuration always selects it); `sqlite3` was never imported and only pulled in `tar`, `node-gyp` and `prebuild-install`. With it, `tar` is gone from the backend completely.
+- **Test tooling (`test/`, not shipped):** `tar` pinned to 8.0.4 via `resolutions`. `@quobix/vacuum` only uses `tar.x({ file, cwd })` to unpack its own binary on install, which works unchanged with the new tar 8 API (checked: install, `vacuum version`, Swagger lint).
+- Security floor check: `tar >= 8.0.0` for `test/`.
+
+#### Tests
+
+- The secrets migration test uses the `better-sqlite3` knex client like the rest of the code.
+
+### Deutsch
+
+#### Sicherheit
+
+- **Backend:** ungenutztes Paket `sqlite3` entfernt. FloppyGuard nutzt für SQLite `better-sqlite3` (die Konfiguration wählt immer dieses); `sqlite3` wurde nie importiert und brachte nur `tar`, `node-gyp` und `prebuild-install` mit. Damit ist `tar` ganz aus dem Backend verschwunden.
+- **Testwerkzeug (`test/`, nicht ausgeliefert):** `tar` per `resolutions` auf 8.0.4 festgelegt. `@quobix/vacuum` nutzt nur `tar.x({ file, cwd })` zum Entpacken seines eigenen Programms bei der Installation; das funktioniert mit der neuen tar-8-API unverändert (geprüft: Installation, `vacuum version`, Swagger-Lint).
+- Versionsboden-Prüfung: `tar >= 8.0.0` für `test/`.
+
+#### Tests
+
+- Der Test der Geheimnis-Migration nutzt wie der restliche Code den knex-Client `better-sqlite3`.
+
 ## [2.7.2] - 2026-12-01
 
 Dependency security update: all open Dependabot findings closed, and installs/updates can no longer fall back below the patched versions. Agent script stays at 1.6.1 (unchanged).

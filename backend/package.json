@@ -1,6 +1,6 @@
 {
   "name": "floppyguard",
-	"version": "2.7.2",
+	"version": "2.7.3",
 	"packageManager": "yarn@1.22.22",
   "description": "WireGuard VPN management + nginx reverse proxy in one platform",
   "author": "Florian Hesse <f.hesse@comnic.de>",
@@ -44,7 +44,6 @@
     "proxy-agent": "^8.0.3",
     "qrcode": "^1.5.4",
     "signale": "1.4.0",
-    "sqlite3": "^6.0.1",
     "temp-write": "^6.0.1"
   },
   "resolutions": {

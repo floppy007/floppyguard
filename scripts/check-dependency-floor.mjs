@@ -25,6 +25,7 @@ const FLOOR = {
 		minimatch: "11.0.8",
 		"serialize-javascript": "7.1.3",
 		systeminformation: "5.33.16",
+		tar: "8.0.0",
 		ws: "7.5.14",
 	},
 };
