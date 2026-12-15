@@ -18,7 +18,7 @@
     "regenerate-config": "node scripts/regenerate-config"
   },
   "dependencies": {
-    "@apidevtools/json-schema-ref-parser": "^14.2.1",
+    "@apidevtools/json-schema-ref-parser": "^16.1.1",
     "ajv": "^8.20.0",
     "archiver": "^8.0.0",
     "batchflow": "^0.4.0",
@@ -35,9 +35,9 @@
     "lodash": "^4.18.1",
     "moment": "^2.31.0",
     "mysql2": "^3.24.6",
-    "node-rsa": "^1.1.1",
+    "node-rsa": "^2.1.0",
     "nodemailer": "10.6.1",
-    "objection": "3.1.5",
+    "objection": "4.4.6",
     "otplib": "^13.6.0",
     "path": "^0.12.7",
     "pg": "^8.23.1",
@@ -59,7 +59,7 @@
     "undici": "6.29.1"
   },
   "devDependencies": {
-    "@apidevtools/swagger-parser": "^12.1.0",
+    "@apidevtools/swagger-parser": "^13.1.0",
     "@biomejs/biome": "^2.6.9",
     "chalk": "6.0.1"
   },
