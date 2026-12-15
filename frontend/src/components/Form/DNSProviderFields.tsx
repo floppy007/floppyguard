@@ -4,7 +4,7 @@ import { Field, useFormikContext } from "formik";
 import { useState } from "react";
 import Select, { type ActionMeta } from "react-select";
 import type { DNSProvider } from "src/api/backend";
-import { useDnsProviders } from "src/hooks";
+import { useCloudflareStatus, useDnsProviders } from "src/hooks";
 import { intl, T } from "src/locale";
 import styles from "./DNSProviderFields.module.css";
 
@@ -20,6 +20,7 @@ interface Props {
 export function DNSProviderFields({ showBoundaryBox = false }: Props) {
 	const { values, setFieldValue } = useFormikContext();
 	const { data: dnsProviders, isLoading } = useDnsProviders();
+	const { data: cloudflare } = useCloudflareStatus();
 	const [dnsProviderId, setDnsProviderId] = useState<string | null>(null);
 
 	const v: any = values || {};
@@ -97,6 +98,11 @@ export function DNSProviderFields({ showBoundaryBox = false }: Props) {
 									<small className="text-muted">
 										<T id="certificates.dns.credentials-note" />
 									</small>
+									{dnsProviderId === "cloudflare" && cloudflare?.available ? (
+										<small className="text-success">
+											<T id="certificates.dns.cloudflare-settings-token" />
+										</small>
+									) : null}
 									<small className="text-danger">
 										<T id="certificates.dns.credentials-warning" />
 									</small>

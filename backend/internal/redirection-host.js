@@ -20,6 +20,9 @@ const internalRedirectionHost = {
 	 */
 	create: (access, data) => {
 		let thisData = data || {};
+		if (thisData.certificate_id !== undefined) {
+			thisData.certificate_id = internalHost.normalizeCertificateId(thisData.certificate_id);
+		}
 		const createCertificate = thisData.certificate_id === "new";
 
 		if (createCertificate) {
@@ -101,6 +104,9 @@ const internalRedirectionHost = {
 	 */
 	update: (access, data) => {
 		let thisData = data || {};
+		if (thisData.certificate_id !== undefined) {
+			thisData.certificate_id = internalHost.normalizeCertificateId(thisData.certificate_id);
+		}
 		const createCertificate = thisData.certificate_id === "new";
 
 		if (createCertificate) {

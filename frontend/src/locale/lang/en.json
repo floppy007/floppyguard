@@ -75,6 +75,7 @@
   "certificates": "Certificates",
   "certificates.custom": "Custom Certificate",
   "certificates.custom.warning": "Key files protected with a passphrase are not supported.",
+  "certificates.dns.cloudflare-settings-token": "Leave empty or keep the example value: FloppyGuard then uses the token from Settings → Cloudflare, also for every renewal.",
   "certificates.dns.credentials": "Credentials File Content",
   "certificates.dns.credentials-note": "This plugin requires a configuration file containing an API token or other credentials for your provider",
   "certificates.dns.credentials-warning": "This data will be stored as plaintext in the database and in a file!",

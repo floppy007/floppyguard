@@ -19,6 +19,9 @@ const internalStream = {
 	 * @returns {Promise}
 	 */
 	create: (access, data) => {
+		if (data.certificate_id !== undefined) {
+			data.certificate_id = internalHost.normalizeCertificateId(data.certificate_id);
+		}
 		const create_certificate = data.certificate_id === "new";
 
 		if (create_certificate) {
@@ -94,6 +97,9 @@ const internalStream = {
 	 */
 	update: (access, data) => {
 		const thisData = data;
+		if (thisData.certificate_id !== undefined) {
+			thisData.certificate_id = internalHost.normalizeCertificateId(thisData.certificate_id);
+		}
 		const create_certificate = thisData.certificate_id === "new";
 
 		if (create_certificate) {

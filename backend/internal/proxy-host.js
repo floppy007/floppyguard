@@ -2,6 +2,7 @@ import _ from "lodash";
 import errs from "../lib/error.js";
 import { castJsonIfNeed } from "../lib/helpers.js";
 import utils from "../lib/utils.js";
+import { global as logger } from "../logger.js";
 import proxyHostModel from "../models/proxy_host.js";
 import internalAuditLog from "./audit-log.js";
 import internalCertificate from "./certificate.js";
@@ -22,6 +23,9 @@ const internalProxyHost = {
 	 */
 	create: (access, data) => {
 		let thisData = data;
+		if (thisData.certificate_id !== undefined) {
+			thisData.certificate_id = internalHost.normalizeCertificateId(thisData.certificate_id);
+		}
 		const createCertificate = thisData.certificate_id === "new";
 
 		if (createCertificate) {
@@ -54,15 +58,7 @@ const internalProxyHost = {
 			})
 			.then((row) => {
 				if (createCertificate) {
-					return internalCertificate
-						.createQuickCertificate(access, thisData)
-						.then((cert) => {
-							// link the new cert; the single re-fetch/configure below picks it up
-							return proxyHostModel.query().where({ id: row.id }).patch({ certificate_id: cert.id });
-						})
-						.then(() => {
-							return row;
-						});
+					return internalProxyHost.issueCertificateForNewHost(access, row, thisData);
 				}
 				return row;
 			})
@@ -101,6 +97,75 @@ const internalProxyHost = {
 	},
 
 	/**
+	 * Neuer Host mit "neues Zertifikat": erst die Cloudflare-Records anlegen (sofern eingeschaltet), dann das
+	 * Zertifikat holen und verknüpfen. Scheitert das Zertifikat, wird der Host vollständig zurückgenommen: seine
+	 * nginx-Konfiguration (die certificate.create() beim Wiedereinschalten der betroffenen Hosts schreiben kann),
+	 * die Datenbankzeile und die in diesem Lauf NEU angelegten Cloudflare-Records. Von Hand angelegte Records,
+	 * die nur übernommen wurden, bleiben stehen. Ein Cloudflare-Fehler allein bricht nicht ab (die Domain kann
+	 * woanders verwaltet werden und trotzdem hierher zeigen); er wird der Zertifikats-Fehlermeldung angehängt.
+	 *
+	 * @param {Access} access
+	 * @param {Object} row       der eben angelegte Host (noch ohne nginx-Konfiguration)
+	 * @param {Object} thisData  die Anfragedaten (domain_names, meta)
+	 * @returns {Promise<Object>} row
+	 */
+	issueCertificateForNewHost: async (access, row, thisData) => {
+		let current = row;
+		let actor = null;
+		let dnsError = null;
+		const created = {};
+		try {
+			const dnsConfig = row.meta?.cloudflare_dns || row.meta?.cloudflareDns;
+			if (dnsConfig?.enabled) {
+				actor = await cloudflareDns.resolveActor(access);
+				current = await cloudflareDns.syncProxyHost(row, actor, { created });
+				const synced = current.meta?.cloudflare_dns || current.meta?.cloudflareDns;
+				if (synced?.status === "error") dnsError = synced.error;
+			}
+			const cert = await internalCertificate.createQuickCertificate(access, {
+				domain_names: thisData.domain_names,
+				meta: thisData.meta,
+			});
+			// link the new cert; the single re-fetch/configure in create() picks it up
+			await proxyHostModel.query().where({ id: row.id }).patch({ certificate_id: cert.id });
+			return current;
+		} catch (err) {
+			await internalProxyHost.rollbackNewHost(access, row, actor, created);
+			logger.warn(
+				`Proxy host #${row.id} (${(thisData.domain_names || []).join(", ")}) was not created: ${err.message}`,
+			);
+			if (dnsError && err instanceof errs.ValidationError) {
+				throw new errs.ValidationError(`${err.message} (Cloudflare DNS: ${dnsError})`, err);
+			}
+			throw err;
+		}
+	},
+
+	/**
+	 * Rücknahme eines gescheiterten Anlegens; jeder Schritt einzeln, damit ein Fehler beim Aufräumen den
+	 * eigentlichen Fehler nicht verdeckt.
+	 */
+	rollbackNewHost: async (access, row, actor, created) => {
+		try {
+			await internalNginx.deleteConfig("proxy_host", row, true);
+			await internalNginx.reload();
+		} catch (cleanupErr) {
+			logger.warn(`Proxy host #${row.id}: nginx cleanup after a failed create: ${cleanupErr.message}`);
+		}
+		try {
+			await proxyHostModel.query().deleteById(row.id);
+		} catch (cleanupErr) {
+			logger.error(`Proxy host #${row.id} could not be removed after a failed create: ${cleanupErr.message}`);
+		}
+		try {
+			const who = actor || (await cloudflareDns.resolveActor(access));
+			await cloudflareDns.removeCreatedRecords(row, who, created);
+		} catch (cleanupErr) {
+			logger.warn(`Proxy host #${row.id}: Cloudflare cleanup after a failed create: ${cleanupErr.message}`);
+		}
+	},
+
+	/**
 	 * @param  {Access}  access
 	 * @param  {Object}  data
 	 * @param  {Number}  data.id
@@ -108,6 +173,9 @@ const internalProxyHost = {
 	 */
 	update: (access, data) => {
 		let thisData = data;
+		if (thisData.certificate_id !== undefined) {
+			thisData.certificate_id = internalHost.normalizeCertificateId(thisData.certificate_id);
+		}
 		const createCertificate = thisData.certificate_id === "new";
 
 		if (createCertificate) {

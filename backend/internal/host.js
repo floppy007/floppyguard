@@ -19,8 +19,24 @@ const internalHost = {
 	 * @param {Access} access
 	 * @param {*}      certificateId
 	 */
-	assertCertificateAccess: async (access, certificateId) => {
-		if (certificateId === undefined || certificateId === null || certificateId === 0 || certificateId === "new") {
+	/**
+	 * Zertifikats-ID aus einer Anfrage vereinheitlichen. Die Schema-Prüfung (coerceTypes + anyOf integer|"new")
+	 * macht aus einer Zahl einen String ("0", "137"), deshalb gelten "0", null und "" hier als "kein Zertifikat".
+	 *
+	 * @param   {*} certificateId
+	 * @returns {number|string|undefined}  undefined, 0, "new" oder eine positive Zahl (sonst unverändert)
+	 */
+	normalizeCertificateId: (certificateId) => {
+		if (certificateId === undefined) return undefined;
+		if (certificateId === "new") return "new";
+		if (certificateId === null || certificateId === false || certificateId === "") return 0;
+		if (typeof certificateId === "string" && /^\d+$/.test(certificateId)) return Number(certificateId);
+		return certificateId;
+	},
+
+	assertCertificateAccess: async (access, rawCertificateId) => {
+		const certificateId = internalHost.normalizeCertificateId(rawCertificateId);
+		if (certificateId === undefined || certificateId === 0 || certificateId === "new") {
 			return;
 		}
 		const id = Number(certificateId);

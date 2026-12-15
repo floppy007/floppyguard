@@ -19,6 +19,9 @@ const internalDeadHost = {
 	 * @returns {Promise}
 	 */
 	create: async (access, data) => {
+		if (data.certificate_id !== undefined) {
+			data.certificate_id = internalHost.normalizeCertificateId(data.certificate_id);
+		}
 		const createCertificate = data.certificate_id === "new";
 
 		if (createCertificate) {
@@ -83,6 +86,9 @@ const internalDeadHost = {
 	 * @return {Promise}
 	 */
 	update: async (access, data) => {
+		if (data.certificate_id !== undefined) {
+			data.certificate_id = internalHost.normalizeCertificateId(data.certificate_id);
+		}
 		const createCertificate = data.certificate_id === "new";
 		if (createCertificate) {
 			delete data.certificate_id;

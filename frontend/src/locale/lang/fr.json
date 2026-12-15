@@ -75,6 +75,7 @@
   "certificates": "Certificats",
   "certificates.custom": "Certificat personnalisé",
   "certificates.custom.warning": "Les fichiers de clé protégés par une passphrase ne sont pas acceptés.",
+  "certificates.dns.cloudflare-settings-token": "Laissez vide ou gardez la valeur d'exemple : FloppyGuard utilise alors le jeton de Paramètres → Cloudflare, aussi pour chaque renouvellement.",
   "certificates.dns.credentials": "Contenu du fichier d'identifiants",
   "certificates.dns.credentials-note": "Ce plugin nécessite un fichier de configuration contenant un jeton d'API ou d'autres informations d'identification pour votre fournisseur.",
   "certificates.dns.credentials-warning": "Ces données seront stockées en clair dans la base de données et dans un fichier !",

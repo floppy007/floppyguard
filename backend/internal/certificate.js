@@ -19,6 +19,8 @@ import tokenModel from "../models/token.js";
 import userModel from "../models/user.js";
 import internalAuditLog from "./audit-log.js";
 import internalCertAlerts from "./cert-alerts.js";
+import cloudflareDns from "./cloudflare-dns.js";
+import { readRaw as readCloudflareSettings, settingsToken } from "./cloudflare-settings.js";
 import internalHost from "./host.js";
 import internalNginx from "./nginx.js";
 
@@ -56,6 +58,137 @@ const checkDnsCredentials = (meta) => {
 /**
  * Zugangsdaten-Datei schreiben; route53 nur in geprüfter Form.
  */
+/**
+ * Herkunft der DNS-Zugangsdaten eines Zertifikats, wenn sie nicht am Zertifikat gespeichert sind:
+ * "cloudflare_settings" = API-Token aus Einstellungen -> Cloudflare (wird bei jedem certbot-Lauf frisch gelesen,
+ * nie in die Zertifikatsdaten kopiert). Setzt nur der Server, nie der Client.
+ */
+export const CLOUDFLARE_SETTINGS_SOURCE = "cloudflare_settings";
+
+// Platzhalter aus certbot/dns-plugins.json: wer ihn unverändert schickt, hat keinen eigenen Token eingetragen.
+const CLOUDFLARE_PLACEHOLDER_TOKEN = "0123456789abcdef0123456789abcdef01234567";
+
+/** Eigener Cloudflare-Token in den Zugangsdaten (ohne Platzhalter), sonst null. */
+export const cloudflareTokenIn = (credentials) => {
+	if (typeof credentials !== "string") return null;
+	const token = credentials.match(/^\s*dns_cloudflare_api_token\s*=\s*(\S+)\s*$/m)?.[1];
+	if (token && token !== CLOUDFLARE_PLACEHOLDER_TOKEN) return token;
+	// alter Weg: globaler API-Schlüssel + E-Mail
+	if (
+		/^\s*dns_cloudflare_api_key\s*=\s*\S+/m.test(credentials) &&
+		/^\s*dns_cloudflare_email\s*=\s*\S+/m.test(credentials)
+	) {
+		return "global-key";
+	}
+	return null;
+};
+
+/**
+ * DNS-Zugangsdaten eines neuen Zertifikats festlegen (vor dem Speichern, mutiert meta):
+ * - der Client darf die Herkunft nie selbst setzen;
+ * - DNS-Prüfung ohne Anbieter, aber mit nutzbarem Einstellungs-Token -> Cloudflare;
+ * - Cloudflare ohne eigenen Token -> Token aus den Einstellungen (nur wenn der Benutzer ihn nutzen darf);
+ * - sonst eine verständliche Meldung statt eines certbot-Fehlers.
+ *
+ * @param {Object} meta
+ * @param {Access} access
+ */
+const resolveDnsCredentials = async (meta, access) => {
+	if (!meta || typeof meta !== "object") return;
+	delete meta.dns_credentials_source;
+	if (!meta.dns_challenge) return;
+
+	const settings = readCloudflareSettings();
+	const canUseSettings = async () => {
+		if (!settingsToken(settings)) return false;
+		if (settings.allow_all_users) return true;
+		const actor = await cloudflareDns.resolveActor(access);
+		return Boolean(actor?.isAdmin);
+	};
+
+	if (!meta.dns_provider) {
+		if (await canUseSettings()) {
+			meta.dns_provider = "cloudflare";
+		} else {
+			throw new error.ValidationError("DNS challenge needs a DNS provider");
+		}
+	}
+
+	const credentials = typeof meta.dns_provider_credentials === "string" ? meta.dns_provider_credentials.trim() : "";
+	if (meta.dns_provider === "cloudflare") {
+		if (cloudflareTokenIn(credentials)) return;
+		// Etwas Eigenes eingetragen, aber nicht lesbar (Tippfehler im Schlüsselnamen o. ä.): nicht still ersetzen.
+		const ownLines = credentials
+			.split("\n")
+			.map((l) => l.trim())
+			.filter((l) => l && !l.startsWith("#"))
+			.filter((l) => !new RegExp(`^dns_cloudflare_api_token\\s*=\\s*${CLOUDFLARE_PLACEHOLDER_TOKEN}$`).test(l));
+		if (ownLines.length) {
+			throw new error.ValidationError(
+				"Cloudflare DNS challenge: the credentials could not be read. Use 'dns_cloudflare_api_token = <token>', or leave them empty to use the token from Settings -> Cloudflare",
+			);
+		}
+		if (await canUseSettings()) {
+			delete meta.dns_provider_credentials;
+			meta.dns_credentials_source = CLOUDFLARE_SETTINGS_SOURCE;
+			return;
+		}
+		throw new error.ValidationError(
+			settingsToken(settings)
+				? "Cloudflare DNS challenge: no API token entered, and the token under Settings -> Cloudflare is not released for your account"
+				: "Cloudflare DNS challenge: no API token entered. Add one under Settings -> Cloudflare or enter dns_cloudflare_api_token in the credentials",
+		);
+	}
+	if (!credentials) {
+		throw new error.ValidationError(`DNS challenge: credentials for ${meta.dns_provider} are missing`);
+	}
+};
+
+/**
+ * Zugangsdaten für einen certbot-Lauf: gespeicherte, sonst der aktuelle Einstellungs-Token.
+ * @param {Object} meta  vollständige meta aus der DB (mit dns_provider_credentials)
+ * @returns {string|null}
+ */
+export const dnsCredentialsFor = (meta) => {
+	if (meta?.dns_provider_credentials) return meta.dns_provider_credentials;
+	if (meta?.dns_provider === "cloudflare" && meta?.dns_credentials_source === CLOUDFLARE_SETTINGS_SOURCE) {
+		const token = settingsToken();
+		if (!token) {
+			throw new error.ValidationError(
+				"This certificate uses the Cloudflare token from Settings -> Cloudflare, but none is stored there",
+			);
+		}
+		return `dns_cloudflare_api_token = ${token}\n`;
+	}
+	return null;
+};
+
+/**
+ * certbot-Fehler in eine lesbare Meldung (400) übersetzen: die aussagekräftigen Zeilen aus stderr,
+ * ohne Pfade zu Zugangsdaten. Andere Fehler bleiben unverändert.
+ */
+export const certbotFailure = (err) => {
+	if (!(err instanceof error.CommandError)) return err;
+	// certbot prints no secrets on stderr (only the credentials file path); keep the full text for the admin
+	logger.warn(`certbot failed: ${String(err.message || "").trim()}`);
+	const lines = String(err.message || "")
+		.split("\n")
+		.map((l) => l.trim())
+		.filter(Boolean)
+		.filter(
+			(l) =>
+				!/^(Saving debug log|Ask for help|See the logfile|Some challenges have failed|IMPORTANT NOTES)/i.test(
+					l,
+				),
+		)
+		.map((l) => l.replace(/\/\S*credentials\S*/g, "<credentials>"));
+	const useful = lines.filter((l) =>
+		/detail|error|required|failed|invalid|unauthorized|timeout|dns|nxdomain|rate/i.test(l),
+	);
+	const text = (useful.length ? useful : lines).slice(0, 4).join(" ").slice(0, 500);
+	return new error.ValidationError(`Let's Encrypt did not issue the certificate${text ? `: ${text}` : ""}`, err);
+};
+
 let credentialsTmpSeq = 0;
 const writeCredentialsFile = (location, provider, credentials) => {
 	let content;
@@ -241,7 +374,13 @@ const withDnsCredentials = async (certificate, credentials, run) => {
 const credentialsOnlyOnDisk = async (id) => {
 	try {
 		const row = await certificateModel.query().findById(id);
-		return Boolean(row && !row.is_deleted && row.meta?.dns_challenge && !row.meta?.dns_provider_credentials);
+		return Boolean(
+			row &&
+				!row.is_deleted &&
+				row.meta?.dns_challenge &&
+				!row.meta?.dns_provider_credentials &&
+				row.meta?.dns_credentials_source !== CLOUDFLARE_SETTINGS_SOURCE,
+		);
 	} catch (err) {
 		logger.warn(`Could not look up certificate #${id}, keeping its DNS credentials file: ${err.message}`);
 		return true;
@@ -451,6 +590,11 @@ const internalCertificate = {
 	create: async (access, data) => {
 		await access.can("certificates:create", data);
 		checkDnsCredentials(data.meta);
+		if (data.provider === "letsencrypt") {
+			await resolveDnsCredentials(data.meta, access);
+		} else if (data.meta && typeof data.meta === "object") {
+			delete data.meta.dns_credentials_source;
+		}
 		data.owner_user_id = access.token.getUserId(1);
 
 		if (data.provider === "letsencrypt") {
@@ -589,6 +733,10 @@ const internalCertificate = {
 		await access.can("certificates:update", data.id);
 		checkDnsCredentials(data.meta);
 		const row = await internalCertificate.get(access, { id: data.id });
+		if (data.meta && typeof data.meta === "object") {
+			delete data.meta.dns_credentials_source;
+			if (row.meta?.dns_credentials_source) data.meta.dns_credentials_source = row.meta.dns_credentials_source;
+		}
 
 		if (row.id !== data.id) {
 			// Sanity check that something crazy hasn't happened
@@ -1190,7 +1338,9 @@ const internalCertificate = {
 		);
 
 		const { args, opts } = buildCertbotArgs(certificate, { email, challenge: "http" });
-		const result = await utils.execFile(certbotCommand, args, opts);
+		const result = await utils.execFile(certbotCommand, args, opts).catch((err) => {
+			throw certbotFailure(err);
+		});
 		logger.success(result);
 		return result;
 	},
@@ -1210,7 +1360,10 @@ const internalCertificate = {
 			`Requesting LetsEncrypt certificates via ${dnsPlugin.name} for Cert #${certificate.id}: ${certificate.domain_names.join(", ")}`,
 		);
 
-		const credentials = certificate.meta.dns_provider_credentials;
+		const credentials = dnsCredentialsFor(certificate.meta);
+		if (!credentials) {
+			throw new error.ValidationError("DNS provider credentials are missing for this certificate");
+		}
 		return withDnsCredentials(certificate, credentials, async (credentialsLocation) => {
 			const { args, opts } = buildCertbotArgs(certificate, {
 				email,
@@ -1218,7 +1371,9 @@ const internalCertificate = {
 				dnsPlugin,
 				credentialsLocation,
 			});
-			const result = await utils.execFile(certbotCommand, args, opts);
+			const result = await utils.execFile(certbotCommand, args, opts).catch((err) => {
+				throw certbotFailure(err);
+			});
 			logger.info(result);
 			return result;
 		});
@@ -1561,7 +1716,7 @@ const internalCertificate = {
 
 		// Credentials are stripped by omissions() in get(), fetch directly from DB
 		const fullCert = await certificateModel.query().findById(certificate.id);
-		const dnsCredentials = fullCert?.meta?.dns_provider_credentials;
+		const dnsCredentials = dnsCredentialsFor(fullCert?.meta);
 		if (!dnsCredentials) {
 			throw new error.ValidationError("DNS provider credentials not found for this certificate");
 		}

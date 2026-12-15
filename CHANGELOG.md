@@ -5,6 +5,46 @@ This project diverges from upstream nginx-proxy-manager starting at v1.0.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.7.4] - 2026-12-15
+
+New proxy hosts with a new certificate now run fully automatically: Cloudflare DNS first, then the certificate, and a failure leaves nothing half-created behind. Agent script stays at 1.6.1 (unchanged). No database migration.
+
+### English
+
+#### Added
+
+- **New proxy host with "new certificate":** the app first creates the Cloudflare DNS records (when Cloudflare DNS is on for the host) and then requests the Let's Encrypt certificate (HTTP or DNS challenge) and links it.
+- **DNS challenge with the token from Settings -> Cloudflare:** a Cloudflare DNS challenge without its own token (empty or the example value left in place) uses the main token from the settings. The certificate only stores a reference (`dns_credentials_source: "cloudflare_settings"`); the token itself never goes into the database, the audit log or the API, and it is read fresh on every certbot run, renewals included. Only admins may use it, or all users when the settings release it for everyone. A DNS challenge without a provider picks Cloudflare when that token is usable.
+- Certificate form: a hint under the Cloudflare credentials explains that the settings token is used when no own token is entered (de/en/fr).
+
+#### Fixed
+
+- **500 when creating a host with a new certificate:** certbot failed because the Cloudflare credentials file had no `dns_cloudflare_api_token`. Missing or unreadable DNS credentials are now refused with a clear 400 before certbot runs, and certbot errors while issuing a certificate are a readable 400 (the relevant lines, no credential paths) instead of a 500. The full certbot output is logged.
+- **Half-created hosts:** when the certificate fails, the new host is rolled back completely: its nginx config, the database row and only the Cloudflare records created in this run (hand-made records that were adopted stay). Creating it again works right away. A Cloudflare error alone no longer leaves the host without DNS and does not block creation; it is added to the certificate error message if both fail.
+- **certificate_id 0 rejected with "Invalid certificate":** the API schema turns the number 0 into the string "0". Proxy hosts, redirection hosts, 404 hosts and streams now accept it, also when a certificate is removed from an existing host.
+
+#### Tests
+
+- New `backend/internal/cert-auto-dns.test.js` (28 tests): order DNS -> certificate, complete rollback, adopted records survive, settings token rights and rotation, stale credentials cleanup, certbot error mapping, schema coercion of certificate_id.
+
+### Deutsch
+
+#### Neu
+
+- **Neuer Proxy-Host mit "neues Zertifikat":** Die App legt zuerst die Cloudflare-DNS-Einträge an (wenn Cloudflare-DNS am Host an ist), holt dann das Let's-Encrypt-Zertifikat (HTTP- oder DNS-Prüfung) und verknüpft es.
+- **DNS-Prüfung mit dem Token aus Einstellungen -> Cloudflare:** Eine Cloudflare-DNS-Prüfung ohne eigenes Token (leer oder Beispielwert stehen gelassen) nutzt das Haupt-Token aus den Einstellungen. Am Zertifikat steht nur ein Verweis (`dns_credentials_source: "cloudflare_settings"`); das Token selbst kommt nie in die Datenbank, ins Audit-Log oder in die API und wird bei jedem certbot-Lauf frisch gelesen, auch bei Verlängerungen. Nutzen dürfen es nur Admins, oder alle Benutzer, wenn die Einstellungen es freigeben. Eine DNS-Prüfung ohne Anbieter wählt Cloudflare, wenn dieses Token nutzbar ist.
+- Zertifikatsformular: Ein Hinweis unter den Cloudflare-Zugangsdaten erklärt, dass ohne eigenes Token das Einstellungs-Token genutzt wird (de/en/fr).
+
+#### Behoben
+
+- **500 beim Anlegen eines Hosts mit neuem Zertifikat:** certbot scheiterte, weil in der Cloudflare-Zugangsdatei kein `dns_cloudflare_api_token` stand. Fehlende oder unlesbare DNS-Zugangsdaten werden jetzt vor dem certbot-Lauf mit einem klaren 400 abgelehnt, und certbot-Fehler beim Ausstellen sind ein lesbarer 400 (die wichtigen Zeilen, ohne Pfade zu Zugangsdaten) statt 500. Die vollständige certbot-Ausgabe steht im Log.
+- **Halb angelegte Hosts:** Scheitert das Zertifikat, wird der neue Host vollständig zurückgenommen: nginx-Konfiguration, Datenbankzeile und nur die in diesem Lauf neu angelegten Cloudflare-Einträge (übernommene, von Hand angelegte Einträge bleiben). Ein erneutes Anlegen geht sofort. Ein Cloudflare-Fehler allein blockiert das Anlegen nicht; scheitern beide, nennt die Meldung beides.
+- **certificate_id 0 mit "Invalid certificate" abgelehnt:** Das API-Schema macht aus der Zahl 0 den Text "0". Proxy-Hosts, Weiterleitungen, 404-Hosts und Streams akzeptieren ihn jetzt, auch beim Entfernen eines Zertifikats.
+
+#### Tests
+
+- Neu `backend/internal/cert-auto-dns.test.js` (28 Tests): Reihenfolge DNS -> Zertifikat, vollständige Rücknahme, übernommene Einträge bleiben, Rechte und Wechsel des Einstellungs-Tokens, Bereinigung alter Zugangsdateien, certbot-Fehlermeldung, Schema-Umwandlung von certificate_id.
+
 ## [2.7.3] - 2026-12-04
 
 node-tar security fixes (F-77): all 20 Dependabot alerts for `tar` 7.5.22 closed. Agent script stays at 1.6.1 (unchanged).

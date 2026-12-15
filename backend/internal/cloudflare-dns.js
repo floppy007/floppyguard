@@ -100,7 +100,7 @@ const findZone = async (token, domain, cache = new Map()) => {
 	throw new Error(`No Cloudflare zone is available for ${domain}`);
 };
 
-const syncRecord = async ({ token, zone, domain, type, content, proxied, recordId }) => {
+const syncRecord = async ({ token, zone, domain, type, content, proxied, recordId, onCreate }) => {
 	const body = { type, name: domain, content, proxied, ttl: 1, comment: MANAGED_COMMENT };
 	if (
 		typeof recordId === "string" &&
@@ -154,7 +154,9 @@ const syncRecord = async ({ token, zone, domain, type, content, proxied, recordI
 			`${domain} already has a ${type} record pointing elsewhere (${records.map((r) => r.content).join(", ")}): remove it in Cloudflare or change it to ${content}`,
 		);
 	}
-	return await api(token, `/zones/${zone.id}/dns_records`, { method: "POST", body: JSON.stringify(body) });
+	const created = await api(token, `/zones/${zone.id}/dns_records`, { method: "POST", body: JSON.stringify(body) });
+	onCreate?.(`${domain}|${type}`, { id: created.id, zone: zone.name });
+	return created;
 };
 
 /** Zone über ihren Namen (aus records[*].zone) – zum Löschen braucht es die Zonen-ID. */
@@ -246,8 +248,10 @@ const cloudflareDns = {
 	/**
 	 * @param {Object} host
 	 * @param {{userId: number, isAdmin: boolean}} actor  wer die Änderung auslöst
+	 * @param {{created?: Object}} [options]  created: sammelt die in diesem Lauf NEU angelegten Records
+	 *        (key -> {id, zone}), auch wenn der Lauf danach scheitert – übernommene Records zählen nicht
 	 */
-	syncProxyHost: async (host, actor) => {
+	syncProxyHost: async (host, actor, options = {}) => {
 		const { configKey, config } = configOf(host);
 		if (!config) return host;
 		if (!config.enabled) {
@@ -303,6 +307,11 @@ const cloudflareDns = {
 						content: address,
 						proxied: Boolean(config.proxied),
 						recordId: previous[key]?.id,
+						onCreate: options.created
+							? (createdKey, entry) => {
+									options.created[createdKey] = entry;
+								}
+							: undefined,
 					});
 					records[key] = { id: record.id, zone: zone.name };
 				}
@@ -323,6 +332,28 @@ const cloudflareDns = {
 		}
 		await proxyHostModel.query().where({ id: host.id }).patch({ meta });
 		return { ...host, meta };
+	},
+
+	/**
+	 * Nach einem gescheiterten Anlegen: nur die Records entfernen, die dieser Lauf neu angelegt hat (übernommene,
+	 * von Hand angelegte Records bleiben). Fehler werden protokolliert, nicht geworfen.
+	 *
+	 * @param {Object} host     der Host (für die Token-Auswahl)
+	 * @param {Object} actor
+	 * @param {Object} created  key -> {id, zone} aus syncProxyHost(..., {created})
+	 */
+	removeCreatedRecords: async (host, actor, created) => {
+		if (!created || !Object.keys(created).length) return;
+		try {
+			const token = await getToken(host, actor);
+			if (!token) throw new Error("No Cloudflare API token available");
+			const failed = await removeRecords(token, created);
+			if (Object.keys(failed).length) {
+				logger.warn(`Cloudflare records ${Object.keys(failed).join(", ")} could not be removed, please delete them in Cloudflare`);
+			}
+		} catch (error) {
+			logger.warn(`Cloudflare records of the failed proxy host ${host.id} could not be removed: ${error.message}`);
+		}
 	},
 
 	/** Beim Löschen eines Hosts: dessen Records bei Cloudflare entfernen. Fehler blockieren das Löschen nicht. */

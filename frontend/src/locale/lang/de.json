@@ -75,6 +75,7 @@
   "certificates": "Zertifikate",
   "certificates.custom": "Benutzerdefiniertes Zertifikat",
   "certificates.custom.warning": "Mit einem Passwort geschützte Schlüsseldateien werden nicht unterstützt.",
+  "certificates.dns.cloudflare-settings-token": "Leer lassen oder Beispielwert stehen lassen: FloppyGuard nutzt dann den Token aus Einstellungen → Cloudflare, auch bei jeder Verlängerung.",
   "certificates.dns.credentials": "Inhalt der Anmeldedaten-Datei",
   "certificates.dns.credentials-note": "Dieses Plugin erfordert eine Konfigurationsdatei, die einen API-Token oder andere Anmeldedaten für Ihren Anbieter enthält.",
   "certificates.dns.credentials-warning": "Diese Daten werden als Klartext in der Datenbank und in einer Datei gespeichert!",

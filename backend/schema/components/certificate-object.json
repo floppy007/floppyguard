@@ -65,6 +65,11 @@
 				"dns_provider": {
 					"type": "string"
 				},
+				"dns_credentials_source": {
+					"type": "string",
+					"enum": ["cloudflare_settings"],
+					"description": "Set by the server: the DNS challenge uses the token from Settings -> Cloudflare"
+				},
 				"letsencrypt_certificate": {
 					"type": "object"
 				},

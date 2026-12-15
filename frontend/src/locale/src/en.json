@@ -233,6 +233,9 @@
 	"certificates.dns.credentials-note": {
 		"defaultMessage": "This plugin requires a configuration file containing an API token or other credentials for your provider"
 	},
+	"certificates.dns.cloudflare-settings-token": {
+		"defaultMessage": "Leave empty or keep the example value: FloppyGuard then uses the token from Settings → Cloudflare, also for every renewal."
+	},
 	"certificates.dns.credentials-warning": {
 		"defaultMessage": "This data will be stored as plaintext in the database and in a file!"
 	},
