@@ -5,6 +5,30 @@ This project diverges from upstream nginx-proxy-manager starting at v1.0.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.7.5] - 2026-12-21
+
+Dependency update: build tool and test tooling only. No change to the app's behaviour, agent script stays at 1.6.1, no database migration.
+
+### English
+
+#### Security
+
+- **vite 7.3.7 -> 7.3.8** (frontend build tool, security fix). Only the build changes; the dev server is not used in production.
+
+#### Changed
+
+- Test tooling: `@quobix/vacuum` 0.24 -> 0.27 (OpenAPI lint), `eslint` 10.15 -> 10.16.
+
+### Deutsch
+
+#### Sicherheit
+
+- **vite 7.3.7 -> 7.3.8** (Build-Werkzeug des Frontends, Sicherheitskorrektur). Nur der Build ändert sich; der Entwicklungsserver wird im Betrieb nicht verwendet.
+
+#### Geändert
+
+- Test-Werkzeuge: `@quobix/vacuum` 0.24 -> 0.27 (OpenAPI-Prüfung), `eslint` 10.15 -> 10.16.
+
 ## [2.7.4] - 2026-12-15
 
 New proxy hosts with a new certificate now run fully automatically: Cloudflare DNS first, then the certificate, and a failure leaves nothing half-created behind. Agent script stays at 1.6.1 (unchanged). No database migration.
