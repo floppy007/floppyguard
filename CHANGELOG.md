@@ -5,6 +5,42 @@ This project diverges from upstream nginx-proxy-manager starting at v1.0.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.7.5] - 2026-12-21
+
+Dependency update: build tool, test tooling and small library updates. No change to the app's behaviour, agent script stays at 1.6.1, no database migration.
+
+### English
+
+#### Security
+
+- **vite 7.3.7 -> 7.3.8** (frontend build tool, security fix). Only the build changes; the dev server is not used in production.
+
+#### Changed
+
+- Test tooling: `@quobix/vacuum` 0.24 -> 0.27 (OpenAPI lint), `eslint` 10.15 -> 10.16.
+- Backend: `node-rsa` 1.1 -> 2.1 (only used to create the JWT key pair on first start), `objection` 3.1.5 -> 3.9.6 (fixes from the maintained 3.x line; 4.x is held back until it is tested against MariaDB).
+- Frontend: `react-intl` 8 -> 12, `query-string` 9 -> 10.
+
+#### Removed
+
+- Frontend: unused `sass` dev dependency (there are no SCSS files).
+
+### Deutsch
+
+#### Sicherheit
+
+- **vite 7.3.7 -> 7.3.8** (Build-Werkzeug des Frontends, Sicherheitskorrektur). Nur der Build ändert sich; der Entwicklungsserver wird im Betrieb nicht verwendet.
+
+#### Geändert
+
+- Test-Werkzeuge: `@quobix/vacuum` 0.24 -> 0.27 (OpenAPI-Prüfung), `eslint` 10.15 -> 10.16.
+- Backend: `node-rsa` 1.1 -> 2.1 (nur zum Erzeugen des JWT-Schlüsselpaars beim ersten Start), `objection` 3.1.5 -> 3.9.6 (Korrekturen aus der gepflegten 3.x-Linie; 4.x bleibt zurückgestellt, bis es gegen MariaDB getestet ist).
+- Frontend: `react-intl` 8 -> 12, `query-string` 9 -> 10.
+
+#### Entfernt
+
+- Frontend: ungenutzte Dev-Abhängigkeit `sass` (es gibt keine SCSS-Dateien).
+
 ## [2.7.4] - 2026-12-15
 
 New proxy hosts with a new certificate now run fully automatically: Cloudflare DNS first, then the certificate, and a failure leaves nothing half-created behind. Agent script stays at 1.6.1 (unchanged). No database migration.
