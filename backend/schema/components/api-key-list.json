@@ -1,0 +1,7 @@
+{
+	"type": "array",
+	"description": "API keys",
+	"items": {
+		"$ref": "./api-key-object.json"
+	}
+}

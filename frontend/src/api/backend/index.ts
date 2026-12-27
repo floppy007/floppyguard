@@ -3,6 +3,7 @@ export * from "./cloudflare";
 export * from "./geoFilter";
 export * from "./notifications";
 export * from "./agents";
+export * from "./apiKeys";
 export * from "./applyWireGuardMetadata";
 export { saveBlob } from "./base";
 export * from "./checkVersion";

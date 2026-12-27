@@ -1,5 +1,6 @@
 export * from "./AccessListModal";
 export * from "./AgentIngressModal";
+export * from "./ApiKeyModal";
 export * from "./ChangePasswordModal";
 export * from "./CustomCertificateModal";
 export * from "./DeadHostModal";

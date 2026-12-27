@@ -212,6 +212,17 @@ Ein `state` ist genau einmal verwendbar und zehn Minuten gültig. Der Schlüssel
 für das Cookie lebt nur im Prozess; ein Neustart mitten in einer Anmeldung
 bedeutet also nur, dass sie wiederholt werden muss.
 
+## API-Schlüssel
+
+Angelegt und widerrufen werden sie unter Einstellungen -> API-Schlüssel, nie direkt in der Datenbank. Gespeichert ist nur der SHA-256 (Tabelle `api_key`), ein verlorener Schlüssel lässt sich nicht wiederherstellen: widerrufen und neu anlegen.
+
+- Wirksam ist immer das schwächere von Schlüssel und Besitzer. Wird der Besitzer herabgestuft, deaktiviert oder gelöscht, gilt das sofort auch für seine Schlüssel. Eine Passwortänderung widerruft Schlüssel nicht.
+- Erreichbar sind nur die sechs Bereiche unter `/api/nginx/` (`backend/lib/api-key.js`, `SECTION_PATHS`), dazu `GET /api/tokens`, `/api/schema` und `/api/`. Neue Routen sind für Schlüssel automatisch gesperrt.
+- Die IP-Bindung prüft die Adresse, die nginx auf Port 81 sieht. Geht der Aufruf über einen Proxy-Host oder NAT, ist es dessen Absenderadresse.
+- Schlüssel testen: `GET /api/tokens`. `GET /api/` ist die öffentliche Statusabfrage und antwortet jedem.
+- Den Cloudflare-Token aus den Einstellungen nutzt ein Schlüssel nur, wenn er dort für alle Benutzer freigegeben ist, auch wenn der Besitzer Admin ist. Sonst gibt es weder automatisches DNS noch die DNS-Prüfung für Zertifikate; vorhandene Records bleiben bestehen. Löscht ein Schlüssel so einen Host, bleiben dessen Records bei Cloudflare stehen (Warnung im Journal).
+- "API key #… refused" im Journal nennt Schlüssel und Grund: widerrufen, abgelaufen, falsche Adresse oder Besitzer gesperrt. Die letzte Nutzung wird höchstens einmal je Minute geschrieben.
+
 ## Agent Management
 
 Agents are managed via `/wireguard` — open a link card and click "Agent".

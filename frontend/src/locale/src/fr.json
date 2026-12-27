@@ -143,6 +143,168 @@
 	"agents": {
 		"defaultMessage": "Agents"
 	},
+	"api-key": {
+		"defaultMessage": "Clé API"
+	},
+	"api-keys.add": {
+		"defaultMessage": "Créer une clé API"
+	},
+	"api-keys.create": {
+		"defaultMessage": "Créer la clé"
+	},
+	"api-keys.created.close": {
+		"defaultMessage": "La clé est enregistrée, fermer"
+	},
+	"api-keys.created.copied": {
+		"defaultMessage": "Copiée"
+	},
+	"api-keys.created.copied-hint": {
+		"defaultMessage": "La clé est dans le presse-papiers."
+	},
+	"api-keys.created.copy": {
+		"defaultMessage": "Copier la clé"
+	},
+	"api-keys.created.copy-failed": {
+		"defaultMessage": "La copie a échoué. La clé est sélectionnée : veuillez la copier avec Ctrl+C."
+	},
+	"api-keys.created.label": {
+		"defaultMessage": "Clé « {name} »"
+	},
+	"api-keys.created.once": {
+		"defaultMessage": "Cette clé n'est affichée que maintenant."
+	},
+	"api-keys.created.once-hint": {
+		"defaultMessage": "Copiez-la maintenant et conservez-la en lieu sûr. Après la fermeture, elle ne peut plus être affichée, seulement révoquée et recréée."
+	},
+	"api-keys.created.title": {
+		"defaultMessage": "Clé API créée"
+	},
+	"api-keys.created.usage": {
+		"defaultMessage": "À utiliser comme en-tête HTTP à chaque appel de l'API :"
+	},
+	"api-keys.empty": {
+		"defaultMessage": "Aucune clé API"
+	},
+	"api-keys.empty.hint": {
+		"defaultMessage": "Une clé donne à un script ou à un autre système l'accès à des sections choisies."
+	},
+	"api-keys.error.expires": {
+		"defaultMessage": "La date d'expiration doit être aujourd'hui ou plus tard."
+	},
+	"api-keys.error.ip": {
+		"defaultMessage": "Adresse IP ou réseau non valide : {entry}"
+	},
+	"api-keys.error.ip-count": {
+		"defaultMessage": "Au plus {max} entrées."
+	},
+	"api-keys.error.name": {
+		"defaultMessage": "Veuillez saisir un nom."
+	},
+	"api-keys.error.permissions": {
+		"defaultMessage": "Veuillez autoriser au moins une section."
+	},
+	"api-keys.expired": {
+		"defaultMessage": "Expirée"
+	},
+	"api-keys.expired.since": {
+		"defaultMessage": "depuis le {date}"
+	},
+	"api-keys.expires": {
+		"defaultMessage": "Date d'expiration"
+	},
+	"api-keys.expires.hint": {
+		"defaultMessage": "Laisser vide : pas d'expiration. Sinon la clé fonctionne jusqu'à la fin de ce jour."
+	},
+	"api-keys.expires.never": {
+		"defaultMessage": "Pas d'expiration"
+	},
+	"api-keys.expires.until": {
+		"defaultMessage": "Valable jusqu'au {date}"
+	},
+	"api-keys.intro": {
+		"defaultMessage": "Pour les scripts et autres systèmes qui utilisent l'API sans connexion. Une clé a au plus vos propres droits."
+	},
+	"api-keys.intro-admin": {
+		"defaultMessage": "Pour les scripts et autres systèmes qui utilisent l'API sans connexion. En tant qu'admin, vous voyez ici les clés de tous les utilisateurs."
+	},
+	"api-keys.ip-binding": {
+		"defaultMessage": "Restriction IP"
+	},
+	"api-keys.ip-binding.hint": {
+		"defaultMessage": "Laisser vide : utilisable de partout. Sinon des adresses IP ou des réseaux (CIDR), séparés par des virgules."
+	},
+	"api-keys.ip-binding.none": {
+		"defaultMessage": "Utilisable de partout"
+	},
+	"api-keys.ip-binding.only": {
+		"defaultMessage": "Uniquement depuis {ips}"
+	},
+	"api-keys.last-used": {
+		"defaultMessage": "Dernière utilisation"
+	},
+	"api-keys.last-used.from": {
+		"defaultMessage": "depuis {ip}"
+	},
+	"api-keys.last-used.never": {
+		"defaultMessage": "Jamais utilisée"
+	},
+	"api-keys.level.hidden": {
+		"defaultMessage": "Aucun"
+	},
+	"api-keys.level.manage": {
+		"defaultMessage": "Gérer"
+	},
+	"api-keys.level.view": {
+		"defaultMessage": "Consulter"
+	},
+	"api-keys.name.placeholder": {
+		"defaultMessage": "p. ex. système de tickets"
+	},
+	"api-keys.no-rights": {
+		"defaultMessage": "Aucun droit actuellement"
+	},
+	"api-keys.owner": {
+		"defaultMessage": "Propriétaire : {name}"
+	},
+	"api-keys.owner-inactive": {
+		"defaultMessage": "Propriétaire désactivé, clé sans effet"
+	},
+	"api-keys.permissions": {
+		"defaultMessage": "Droits"
+	},
+	"api-keys.permissions.hint": {
+		"defaultMessage": "Seules ces sections de l'API sont accessibles avec la clé, jamais les utilisateurs ni les paramètres."
+	},
+	"api-keys.permissions.hint-limited": {
+		"defaultMessage": "Une clé a au plus vos propres droits. Les niveaux supérieurs sont verrouillés."
+	},
+	"api-keys.revoke": {
+		"defaultMessage": "Révoquer"
+	},
+	"api-keys.revoke.content": {
+		"defaultMessage": "La clé « {name} » cesse de fonctionner immédiatement. Cette action est irréversible."
+	},
+	"api-keys.revoke.title": {
+		"defaultMessage": "Révoquer la clé API"
+	},
+	"api-keys.revoked": {
+		"defaultMessage": "La clé API « {name} » a été révoquée"
+	},
+	"api-keys.search": {
+		"defaultMessage": "Rechercher des clés API"
+	},
+	"api-keys.validity": {
+		"defaultMessage": "Validité"
+	},
+	"api-keys.visibility": {
+		"defaultMessage": "Visibilité"
+	},
+	"api-keys.visibility.all": {
+		"defaultMessage": "Tous les éléments"
+	},
+	"api-keys.visibility.user": {
+		"defaultMessage": "Uniquement ses propres éléments"
+	},
 	"app.chunk-error": {
 		"defaultMessage": "Cette page n'a pas pu être chargée — FloppyGuard a probablement été mis à jour. Veuillez recharger la page."
 	},
@@ -227,14 +389,14 @@
 	"certificates.custom.warning": {
 		"defaultMessage": "Les fichiers de clé protégés par une passphrase ne sont pas acceptés."
 	},
+	"certificates.dns.cloudflare-settings-token": {
+		"defaultMessage": "Laissez vide ou gardez la valeur d'exemple : FloppyGuard utilise alors le jeton de Paramètres → Cloudflare, aussi pour chaque renouvellement."
+	},
 	"certificates.dns.credentials": {
 		"defaultMessage": "Contenu du fichier d'identifiants"
 	},
 	"certificates.dns.credentials-note": {
 		"defaultMessage": "Ce plugin nécessite un fichier de configuration contenant un jeton d'API ou d'autres informations d'identification pour votre fournisseur."
-	},
-	"certificates.dns.cloudflare-settings-token": {
-		"defaultMessage": "Laissez vide ou gardez la valeur d'exemple : FloppyGuard utilise alors le jeton de Paramètres → Cloudflare, aussi pour chaque renouvellement."
 	},
 	"certificates.dns.credentials-warning": {
 		"defaultMessage": "Ces données seront stockées en clair dans la base de données et dans un fichier !"
@@ -1028,6 +1190,9 @@
 	"object.event.renewed": {
 		"defaultMessage": "{object} renouvelé"
 	},
+	"object.event.revoked": {
+		"defaultMessage": "{object} révoquée"
+	},
 	"object.event.sso-login": {
 		"defaultMessage": "Connexion SSO"
 	},
@@ -1036,6 +1201,9 @@
 	},
 	"object.event.updated": {
 		"defaultMessage": "{object} mis à jour"
+	},
+	"object.event.via-api-key": {
+		"defaultMessage": "avec la clé API « {name} »"
 	},
 	"offline": {
 		"defaultMessage": "Hors ligne"
@@ -1171,6 +1339,9 @@
 	},
 	"settings": {
 		"defaultMessage": "Paramètres"
+	},
+	"settings.api-keys": {
+		"defaultMessage": "Clés API"
 	},
 	"settings.cloudflare": {
 		"defaultMessage": "Cloudflare"

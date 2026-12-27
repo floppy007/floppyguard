@@ -7,7 +7,7 @@
 > Nginx reverse proxy manager with WireGuard VPN management, a topology map of the VPN, remote agents and a hardened host-based runtime.
 
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.7.5-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.8.0-blue.svg)](CHANGELOG.md)
 [![CI](https://github.com/floppy007/floppyguard/actions/workflows/ci.yml/badge.svg)](https://github.com/floppy007/floppyguard/actions/workflows/ci.yml)
 
 ## What FloppyGuard is for
@@ -23,6 +23,7 @@ Inherited from nginx-proxy-manager:
 - Proxy hosts, redirection hosts, streams, 404/dead hosts
 - Let's Encrypt certificates (HTTP and DNS challenge)
 - Access lists, multiple users, audit log
+- Personal API keys with rights per section, expiry date and IP binding
 
 Added by FloppyGuard:
 
@@ -190,6 +191,21 @@ nginx -t && nginx -s reload
 ```
 
 See [docs/OPERATIONS.md](docs/OPERATIONS.md) for the full runbook.
+
+### API keys
+
+Create keys under Settings -> API keys and send them as Bearer token:
+
+```bash
+curl -H "Authorization: Bearer $FG_TOKEN" http://<hub>:81/api/nginx/proxy-hosts
+curl -H "Authorization: Bearer $FG_TOKEN" http://<hub>:81/api/tokens   # name, expiry and rights of the key
+```
+
+A key reaches `/api/nginx/*` with the rights chosen for it, limited by the current rights of its owner. Everything else answers 403. A wrong, revoked or expired key and a request from an address that is not allowed answer 401. To test a key, call `GET /api/tokens`; `GET /api/` is the public health check and answers any caller. Changing your password does not revoke your keys; disabling or deleting the user does.
+
+`PUT /api/nginx/proxy-hosts/{id}` changes only the fields you send. `meta` is one field and is replaced as a whole: read the host first and send the complete `meta` back, for example to switch the country filter (`meta.geo_filter`).
+
+A key does not act as an administrator for Cloudflare either: it uses the token from Settings -> Cloudflare only if that token is released for all users.
 
 ### Site isolation
 

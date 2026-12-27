@@ -1,0 +1,111 @@
+{
+	"type": "object",
+	"description": "API key. The key itself and its hash are never part of it.",
+	"additionalProperties": false,
+	"required": [
+		"id",
+		"name",
+		"key_prefix",
+		"permissions",
+		"allowed_ips",
+		"created_on",
+		"expires_on",
+		"last_used_on",
+		"last_used_ip",
+		"user_id"
+	],
+	"properties": {
+		"id": {
+			"type": "integer",
+			"minimum": 1,
+			"example": 3
+		},
+		"name": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 100,
+			"example": "Ticket system"
+		},
+		"key_prefix": {
+			"type": "string",
+			"description": "First characters of the key, to recognise it",
+			"example": "fgk_Ab12Cd"
+		},
+		"permissions": {
+			"$ref": "./permission-object.json"
+		},
+		"allowed_ips": {
+			"type": "array",
+			"description": "IP addresses or networks (CIDR) the key works from. Empty: from everywhere",
+			"maxItems": 20,
+			"items": {
+				"type": "string",
+				"minLength": 2,
+				"maxLength": 49
+			},
+			"example": [
+				"10.0.0.5",
+				"192.168.1.0/24"
+			]
+		},
+		"created_on": {
+			"type": "integer",
+			"description": "Unix seconds",
+			"example": 1798329600
+		},
+		"expires_on": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"description": "Unix seconds, null: no expiry",
+			"maximum": 4294967295,
+			"example": null
+		},
+		"last_used_on": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"description": "Unix seconds, accurate to one minute",
+			"example": 1798333200
+		},
+		"last_used_ip": {
+			"type": [
+				"string",
+				"null"
+			],
+			"example": "10.0.0.5"
+		},
+		"user_id": {
+			"type": "integer",
+			"minimum": 1,
+			"example": 1
+		},
+		"owner": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"type": "integer"
+				},
+				"name": {
+					"type": "string"
+				},
+				"email": {
+					"type": "string"
+				}
+			},
+			"example": {
+				"id": 1,
+				"name": "Jamie",
+				"email": "jamie@example.com"
+			}
+		},
+		"owner_active": {
+			"type": "boolean",
+			"description": "False: the owner is disabled or deleted, the key does not work",
+			"example": true
+		}
+	}
+}

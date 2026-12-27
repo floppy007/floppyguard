@@ -143,6 +143,168 @@
 	"agents": {
 		"defaultMessage": "Agents"
 	},
+	"api-key": {
+		"defaultMessage": "API key"
+	},
+	"api-keys.add": {
+		"defaultMessage": "Create API key"
+	},
+	"api-keys.create": {
+		"defaultMessage": "Create key"
+	},
+	"api-keys.created.close": {
+		"defaultMessage": "Key is stored, close"
+	},
+	"api-keys.created.copied": {
+		"defaultMessage": "Copied"
+	},
+	"api-keys.created.copied-hint": {
+		"defaultMessage": "The key is in the clipboard."
+	},
+	"api-keys.created.copy": {
+		"defaultMessage": "Copy key"
+	},
+	"api-keys.created.copy-failed": {
+		"defaultMessage": "Copying did not work. The key is selected: please copy it with Ctrl+C."
+	},
+	"api-keys.created.label": {
+		"defaultMessage": "Key \"{name}\""
+	},
+	"api-keys.created.once": {
+		"defaultMessage": "This key is shown only now."
+	},
+	"api-keys.created.once-hint": {
+		"defaultMessage": "Copy it now and store it safely. After closing it cannot be shown again, only revoked and created anew."
+	},
+	"api-keys.created.title": {
+		"defaultMessage": "API key created"
+	},
+	"api-keys.created.usage": {
+		"defaultMessage": "Use it as an HTTP header with every API call:"
+	},
+	"api-keys.empty": {
+		"defaultMessage": "No API keys yet"
+	},
+	"api-keys.empty.hint": {
+		"defaultMessage": "A key gives a script or another system access to selected sections."
+	},
+	"api-keys.error.expires": {
+		"defaultMessage": "The expiry date must be today or later."
+	},
+	"api-keys.error.ip": {
+		"defaultMessage": "Not a valid IP address or network: {entry}"
+	},
+	"api-keys.error.ip-count": {
+		"defaultMessage": "At most {max} entries."
+	},
+	"api-keys.error.name": {
+		"defaultMessage": "Please enter a name."
+	},
+	"api-keys.error.permissions": {
+		"defaultMessage": "Please grant at least one section."
+	},
+	"api-keys.expired": {
+		"defaultMessage": "Expired"
+	},
+	"api-keys.expired.since": {
+		"defaultMessage": "since {date}"
+	},
+	"api-keys.expires": {
+		"defaultMessage": "Expiry date"
+	},
+	"api-keys.expires.hint": {
+		"defaultMessage": "Leave empty: no expiry. Otherwise the key works until the end of that day."
+	},
+	"api-keys.expires.never": {
+		"defaultMessage": "No expiry"
+	},
+	"api-keys.expires.until": {
+		"defaultMessage": "Valid until {date}"
+	},
+	"api-keys.intro": {
+		"defaultMessage": "For scripts and other systems that use the API without signing in. A key can have at most your own rights."
+	},
+	"api-keys.intro-admin": {
+		"defaultMessage": "For scripts and other systems that use the API without signing in. As an admin you see the keys of all users here."
+	},
+	"api-keys.ip-binding": {
+		"defaultMessage": "IP binding"
+	},
+	"api-keys.ip-binding.hint": {
+		"defaultMessage": "Leave empty: works from anywhere. Otherwise IP addresses or networks (CIDR), separated by commas."
+	},
+	"api-keys.ip-binding.none": {
+		"defaultMessage": "Works from anywhere"
+	},
+	"api-keys.ip-binding.only": {
+		"defaultMessage": "Only from {ips}"
+	},
+	"api-keys.last-used": {
+		"defaultMessage": "Last used"
+	},
+	"api-keys.last-used.from": {
+		"defaultMessage": "from {ip}"
+	},
+	"api-keys.last-used.never": {
+		"defaultMessage": "Never used"
+	},
+	"api-keys.level.hidden": {
+		"defaultMessage": "None"
+	},
+	"api-keys.level.manage": {
+		"defaultMessage": "Manage"
+	},
+	"api-keys.level.view": {
+		"defaultMessage": "View"
+	},
+	"api-keys.name.placeholder": {
+		"defaultMessage": "e.g. ticket system"
+	},
+	"api-keys.no-rights": {
+		"defaultMessage": "No rights at the moment"
+	},
+	"api-keys.owner": {
+		"defaultMessage": "Owner: {name}"
+	},
+	"api-keys.owner-inactive": {
+		"defaultMessage": "Owner disabled, key does not work"
+	},
+	"api-keys.permissions": {
+		"defaultMessage": "Rights"
+	},
+	"api-keys.permissions.hint": {
+		"defaultMessage": "Only these sections of the API can be reached with the key, never users or settings."
+	},
+	"api-keys.permissions.hint-limited": {
+		"defaultMessage": "A key can have at most your own rights. Higher levels are locked."
+	},
+	"api-keys.revoke": {
+		"defaultMessage": "Revoke"
+	},
+	"api-keys.revoke.content": {
+		"defaultMessage": "The key \"{name}\" stops working at once. This cannot be undone."
+	},
+	"api-keys.revoke.title": {
+		"defaultMessage": "Revoke API key"
+	},
+	"api-keys.revoked": {
+		"defaultMessage": "API key \"{name}\" was revoked"
+	},
+	"api-keys.search": {
+		"defaultMessage": "Search API keys"
+	},
+	"api-keys.validity": {
+		"defaultMessage": "Validity"
+	},
+	"api-keys.visibility": {
+		"defaultMessage": "Visibility"
+	},
+	"api-keys.visibility.all": {
+		"defaultMessage": "All items"
+	},
+	"api-keys.visibility.user": {
+		"defaultMessage": "Own items only"
+	},
 	"app.chunk-error": {
 		"defaultMessage": "This page could not be loaded — FloppyGuard was probably updated. Please reload the page."
 	},
@@ -227,14 +389,14 @@
 	"certificates.custom.warning": {
 		"defaultMessage": "Key files protected with a passphrase are not supported."
 	},
+	"certificates.dns.cloudflare-settings-token": {
+		"defaultMessage": "Leave empty or keep the example value: FloppyGuard then uses the token from Settings → Cloudflare, also for every renewal."
+	},
 	"certificates.dns.credentials": {
 		"defaultMessage": "Credentials File Content"
 	},
 	"certificates.dns.credentials-note": {
 		"defaultMessage": "This plugin requires a configuration file containing an API token or other credentials for your provider"
-	},
-	"certificates.dns.cloudflare-settings-token": {
-		"defaultMessage": "Leave empty or keep the example value: FloppyGuard then uses the token from Settings → Cloudflare, also for every renewal."
 	},
 	"certificates.dns.credentials-warning": {
 		"defaultMessage": "This data will be stored as plaintext in the database and in a file!"
@@ -1040,6 +1202,9 @@
 	"object.event.renewed": {
 		"defaultMessage": "Renewed {object}"
 	},
+	"object.event.revoked": {
+		"defaultMessage": "Revoked {object}"
+	},
 	"object.event.sso-login": {
 		"defaultMessage": "SSO sign-in"
 	},
@@ -1048,6 +1213,9 @@
 	},
 	"object.event.updated": {
 		"defaultMessage": "Updated {object}"
+	},
+	"object.event.via-api-key": {
+		"defaultMessage": "with API key \"{name}\""
 	},
 	"offline": {
 		"defaultMessage": "Offline"
@@ -1183,6 +1351,9 @@
 	},
 	"settings": {
 		"defaultMessage": "Settings"
+	},
+	"settings.api-keys": {
+		"defaultMessage": "API keys"
 	},
 	"settings.application-update": {
 		"defaultMessage": "Application update"

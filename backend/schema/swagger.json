@@ -61,6 +61,10 @@
 			"description": "Administrator-controlled application updates"
 		},
 		{
+			"name": "api-keys",
+			"description": "Personal API keys with restricted permissions, sent as Bearer token"
+		},
+		{
 			"name": "tokens",
 			"description": "Endpoints for managing authentication tokens"
 		},
@@ -287,6 +291,19 @@
 			},
 			"put": {
 				"$ref": "./paths/settings/settingID/put.json"
+			}
+		},
+		"/api-keys": {
+			"get": {
+				"$ref": "./paths/api-keys/get.json"
+			},
+			"post": {
+				"$ref": "./paths/api-keys/post.json"
+			}
+		},
+		"/api-keys/{keyID}": {
+			"delete": {
+				"$ref": "./paths/api-keys/keyID/delete.json"
 			}
 		},
 		"/tokens": {

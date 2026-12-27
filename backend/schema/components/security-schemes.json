@@ -3,6 +3,6 @@
 		"type": "http",
 		"scheme": "bearer",
 		"bearerFormat": "JWT",
-		"description": "JWT Bearer Token authentication"
+		"description": "JWT session token (POST /tokens) or personal API key (fgk_..., Settings -> API keys) as Bearer token"
 	}
 }

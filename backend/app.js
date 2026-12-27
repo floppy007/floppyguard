@@ -2,6 +2,7 @@ import bodyParser from "body-parser";
 import compression from "compression";
 import express from "express";
 import { isDebugMode } from "./lib/config.js";
+import apiKeyGuard from "./lib/express/api-key-guard.js";
 import cors from "./lib/express/cors.js";
 import jwt from "./lib/express/jwt.js";
 import remoteGuard from "./lib/express/remote-guard.js";
@@ -62,6 +63,7 @@ app.use((_, res, next) => {
 });
 
 app.use(jwt());
+app.use(apiKeyGuard());
 app.use("/api", mainRoutes);
 app.use("/", mainRoutes);
 

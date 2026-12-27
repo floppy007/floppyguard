@@ -5,6 +5,36 @@ This project diverges from upstream nginx-proxy-manager starting at v1.0.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.8.0] - 2026-12-27
+
+Personal API keys. Database migration `api_key` (new table, runs at start). Agent script stays at 1.6.1.
+
+### English
+
+#### Added
+
+- **Settings -> API keys.** Every user can create API keys for scripts and other systems, with a name, an optional expiry date, an optional binding to IP addresses or networks, and rights per section (none, view, manage) for proxy hosts, redirections, 404 hosts, streams, access lists and certificates. The list shows the last use with its source IP. Users see and revoke their own keys, administrators those of everyone.
+- The existing API accepts the key as `Authorization: Bearer fgk_...`. `GET /api/tokens` answers an API key with its name, expiry and effective rights, it never issues a session token for it.
+- The audit log names the API key behind a change.
+
+#### Security
+
+- A key never has more rights than its owner, checked at creation and on every request. It never acts as an administrator: users, settings, WireGuard, agents, audit log, raw nginx configuration and the API keys themselves stay out of reach. The Cloudflare token from the settings is only used if it is released for all users.
+- The key is shown once and only its SHA-256 is stored.
+
+### Deutsch
+
+#### Neu
+
+- **Einstellungen -> API-Schlüssel.** Jeder Benutzer kann API-Schlüssel für Skripte und andere Systeme anlegen: mit Namen, optionalem Ablaufdatum, optionaler Bindung an IP-Adressen oder Netze und Rechten je Bereich (keine, ansehen, verwalten) für Proxy-Hosts, Weiterleitungen, 404-Hosts, Streams, Zugriffslisten und Zertifikate. Die Liste zeigt die letzte Nutzung mit Herkunfts-IP. Benutzer sehen und widerrufen ihre eigenen Schlüssel, Administratoren die aller Benutzer.
+- Die bestehende API nimmt den Schlüssel als `Authorization: Bearer fgk_...` an. `GET /api/tokens` beantwortet einen API-Schlüssel mit Name, Ablauf und wirksamen Rechten, ein Sitzungs-Token gibt es dafür nie.
+- Das Audit-Log nennt bei Änderungen den verwendeten API-Schlüssel.
+
+#### Sicherheit
+
+- Ein Schlüssel hat nie mehr Rechte als sein Besitzer, geprüft beim Anlegen und bei jeder Anfrage. Er handelt nie als Administrator: Benutzer, Einstellungen, WireGuard, Agents, Audit-Log, eigene nginx-Konfiguration und die API-Schlüssel selbst bleiben unerreichbar. Den Cloudflare-Token aus den Einstellungen nutzt er nur, wenn dieser für alle Benutzer freigegeben ist.
+- Der Schlüssel wird einmal angezeigt, gespeichert wird nur sein SHA-256.
+
 ## [2.7.5] - 2026-12-21
 
 Dependency update: build tool, test tooling and small library updates. No change to the app's behaviour, agent script stays at 1.6.1, no database migration.

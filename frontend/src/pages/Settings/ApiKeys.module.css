@@ -1,0 +1,62 @@
+.prefix {
+	font-size: 0.8125rem;
+}
+
+.rights {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.intro {
+	flex: 1 1 18rem;
+	max-width: 38rem;
+}
+
+.search {
+	max-width: 18rem;
+}
+
+@media (min-width: 768px) {
+	.rights li {
+		white-space: nowrap;
+	}
+}
+
+/* Narrow screens: every key becomes a block with labelled lines instead of a
+   table that scrolls sideways */
+@media (max-width: 767.98px) {
+	.table thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.table tr {
+		display: block;
+		padding: 0.75rem 1.25rem;
+		border-bottom: 1px solid var(--tblr-border-color);
+	}
+
+	.table tbody tr:last-child {
+		border-bottom: 0;
+	}
+
+	.table td {
+		display: block;
+		padding: 0.35rem 0 !important;
+		border: 0;
+	}
+
+	.table td[data-label]::before {
+		content: attr(data-label);
+		display: block;
+		font-size: 0.74rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--tblr-secondary);
+	}
+}

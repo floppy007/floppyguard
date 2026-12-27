@@ -11,12 +11,14 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv from "ajv/dist/2020.js";
 import _ from "lodash";
+import internalApiKey from "../internal/api-key.js";
 import { access as logger } from "../logger.js";
 import authModel from "../models/auth.js";
 import TokenModel from "../models/token.js";
 import userModel from "../models/user.js";
 import permsSchema from "./access/permissions.json" with { type: "json" };
 import roleSchema from "./access/roles.json" with { type: "json" };
+import { isApiKey } from "./api-key.js";
 import errs from "./error.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -64,7 +66,11 @@ export const assertTokenNotRevoked = async (userId, iat) => {
 	}
 };
 
-export default function (tokenString) {
+/**
+ * @param {string} [tokenString]  session token (JWT) or API key
+ * @param {string} [clientIp]     needed for the IP binding of API keys
+ */
+export default function (tokenString, clientIp) {
 	const Token = TokenModel();
 	let tokenData = null;
 	let initialised = false;
@@ -72,6 +78,7 @@ export default function (tokenString) {
 	let allowInternalAccess = false;
 	let userRoles = [];
 	let permissions = {};
+	let apiKey = null;
 
 	/**
 	 * Loads the Token object from the token string
@@ -85,6 +92,11 @@ export default function (tokenString) {
 
 		if (!tokenString) {
 			throw new errs.PermissionError("Permission Denied");
+		}
+
+		if (isApiKey(tokenString)) {
+			await this.initApiKey();
+			return;
 		}
 
 		// jwtdecode() already verified the token via load(); don't RSA-verify it twice
@@ -101,14 +113,7 @@ export default function (tokenString) {
 			(typeof tokenData.scope !== "undefined" && _.indexOf(tokenData.scope, "user") !== -1)
 		) {
 			// Has token user id or token user scope
-			const user = await userModel
-				.query()
-				.where("id", tokenData.attrs.id)
-				.andWhere("is_deleted", 0)
-				.andWhere("is_disabled", 0)
-				.allowGraph("[permissions]")
-				.withGraphFetched("[permissions]")
-				.first();
+			const user = await userModel.findActive(tokenData.attrs.id);
 
 			if (user) {
 				// make sure user has all scopes of the token
@@ -135,6 +140,22 @@ export default function (tokenString) {
 				throw new errs.UnauthorizedError("User cannot be loaded for Token");
 			}
 		}
+		initialised = true;
+	};
+
+	/**
+	 * An API key acts for its owner, but never with the admin role and without the
+	 * "user" scope: it only has the section permissions and cannot be exchanged for
+	 * a session token.
+	 */
+	this.initApiKey = async () => {
+		const { row, permissions: effective } = await internalApiKey.authenticate(tokenString, clientIp);
+		tokenData = { attrs: { id: row.user_id }, scope: ["api-key"] };
+		Token.set("attrs", tokenData.attrs);
+		Token.set("scope", tokenData.scope);
+		userRoles = ["user"];
+		permissions = effective;
+		apiKey = { id: row.id, name: row.name, expires_on: row.expires_on ?? null, permissions: effective };
 		initialised = true;
 	};
 
@@ -208,12 +229,21 @@ export default function (tokenString) {
 	return {
 		token: Token,
 
+		/** Description of the API key in use, null for sessions */
+		get apiKey() {
+			return apiKey;
+		},
+
 		/**
 		 *
 		 * @param   {Boolean}  [allowInternal]
 		 * @returns {Promise}
 		 */
 		load: async (allowInternal) => {
+			if (isApiKey(tokenString)) {
+				await this.init();
+				return tokenData;
+			}
 			if (tokenString) {
 				tokenData = await Token.load(tokenString);
 				return tokenData;

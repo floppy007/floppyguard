@@ -926,7 +926,7 @@ async function withFakeHub({ conf, metadata, dump }, fn) {
 		`case "$1" in
   show) printf '%b' '${dump.replace(/\n/g, "\\n").replace(/\t/g, "\\t")}' ;;
   genkey) echo "cHJpdmF0ZWtleXByaXZhdGVrZXlwcml2YXRla2V5MTI=" ;;
-  pubkey) echo "bmV3cHVia2V5bmV3cHVia2V5bmV3cHVia2V5MTIzNDU=" ;;
+  pubkey) read -r _; echo "bmV3cHVia2V5bmV3cHVia2V5bmV3cHVia2V5MTIzNDU=" ;;
 esac`,
 	);
 	await stub("ip", "exit 0");

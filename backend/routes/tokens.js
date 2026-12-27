@@ -23,10 +23,15 @@ router
 	/**
 	 * GET /tokens
 	 *
-	 * Get a new Token, given they already have a token they want to refresh
+	 * Get a new Token, given they already have a token they want to refresh.
+	 * An API key is never exchanged for a session: it gets its own description.
 	 */
 	.get(jwtdecode(), async (req, res, next) => {
 		try {
+			if (res.locals.access.apiKey) {
+				res.status(200).send({ api_key: res.locals.access.apiKey });
+				return;
+			}
 			const data = await internalToken.getFreshToken(res.locals.access, {
 				expiry: typeof req.query.expiry !== "undefined" ? req.query.expiry : null,
 			});

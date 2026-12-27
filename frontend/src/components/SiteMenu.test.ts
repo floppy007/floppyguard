@@ -1,6 +1,6 @@
 import { ACCESS_LISTS, ADMIN, CERTIFICATES, VIEW } from "src/modules/Permissions";
 import { describe, expect, it } from "vitest";
-import { filterMenu } from "./SiteMenu";
+import { filterMenu, menuItems } from "./SiteMenu";
 
 const settings = {
 	label: "settings",
@@ -31,5 +31,11 @@ describe("filterMenu", () => {
 
 	it("hides permission-gated entries while the user is still loading", () => {
 		expect(filterMenu(menu, undefined, undefined).map((i) => i.label)).toEqual(["dashboard"]);
+	});
+
+	it("offers the settings page to a user without any section rights (own API keys live there)", () => {
+		const perms = { accessLists: "hidden", certificates: "hidden" } as any;
+		const group = filterMenu(menuItems, perms, ["user"]).find((i) => i.label === "settings");
+		expect(group?.items?.map((i) => i.to)).toEqual(["/settings"]);
 	});
 });

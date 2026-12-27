@@ -40,6 +40,8 @@ const getEventValue = (event: AuditLog) => {
 			return (Array.isArray(event.meta?.changed) ? event.meta.changed.join(", ") : "") || "Cloudflare";
 		case "floppyguard":
 			return "FloppyGuard";
+		case "api-key":
+			return event.meta?.name || "N/A";
 		default:
 			return event.meta?.name || event.objectType;
 	}
@@ -97,6 +99,7 @@ const getIcon = (row: AuditLog) => {
 		case "geo-filter":
 		case "oidc-settings":
 		case "cloudflare":
+		case "api-key":
 			ico = <IconKey size={16} className={c} />;
 			break;
 		case "floppyguard":
@@ -114,15 +117,27 @@ export function EventFormatter({ row: rawRow }: Props) {
 	const { locale } = useLocaleState();
 	const row = normalize(rawRow);
 	// T skips empty tData values (an empty message id throws); {object} stays filled
+	// Set by the backend when the change was made with an API key instead of a session
+	const viaApiKey = typeof row.meta?.apiKey?.name === "string" ? row.meta.apiKey.name : "";
+	// API keys are revoked, not deleted: the row stays for the audit trail
+	const eventAction = row.objectType === "api-key" && row.action === "deleted" ? "revoked" : row.action;
 	const tData = NO_OBJECT_ACTIONS.has(row.action) ? undefined : { object: row.objectType };
 	return (
 		<div className="flex-fill">
 			<div className="font-weight-medium">
 				{getIcon(row)}
-				<T id={`object.event.${row.action}`} tData={tData} />
+				<T id={`object.event.${eventAction}`} tData={tData} />
 				&nbsp; &mdash; <span className="badge">{getEventValue(row)}</span>
 			</div>
-			<div className="text-secondary mt-1">{formatDateTime(row.createdOn, locale)}</div>
+			<div className="text-secondary mt-1">
+				{formatDateTime(row.createdOn, locale)}
+				{viaApiKey ? (
+					<>
+						{" · "}
+						<T id="object.event.via-api-key" data={{ name: viaApiKey }} />
+					</>
+				) : null}
+			</div>
 		</div>
 	);
 }

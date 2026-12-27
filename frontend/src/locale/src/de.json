@@ -143,6 +143,168 @@
 	"agents": {
 		"defaultMessage": "Agenten"
 	},
+	"api-key": {
+		"defaultMessage": "API-Schlüssel"
+	},
+	"api-keys.add": {
+		"defaultMessage": "API-Schlüssel anlegen"
+	},
+	"api-keys.create": {
+		"defaultMessage": "Schlüssel anlegen"
+	},
+	"api-keys.created.close": {
+		"defaultMessage": "Schlüssel ist gesichert, schließen"
+	},
+	"api-keys.created.copied": {
+		"defaultMessage": "Kopiert"
+	},
+	"api-keys.created.copied-hint": {
+		"defaultMessage": "Der Schlüssel liegt in der Zwischenablage."
+	},
+	"api-keys.created.copy": {
+		"defaultMessage": "Schlüssel kopieren"
+	},
+	"api-keys.created.copy-failed": {
+		"defaultMessage": "Kopieren hat nicht geklappt. Der Schlüssel ist markiert: bitte mit Strg+C kopieren."
+	},
+	"api-keys.created.label": {
+		"defaultMessage": "Schlüssel „{name}“"
+	},
+	"api-keys.created.once": {
+		"defaultMessage": "Dieser Schlüssel wird nur jetzt angezeigt."
+	},
+	"api-keys.created.once-hint": {
+		"defaultMessage": "Jetzt kopieren und sicher ablegen. Nach dem Schließen lässt er sich nicht wieder anzeigen, nur widerrufen und neu anlegen."
+	},
+	"api-keys.created.title": {
+		"defaultMessage": "API-Schlüssel angelegt"
+	},
+	"api-keys.created.usage": {
+		"defaultMessage": "Verwendung als HTTP-Kopfzeile bei jedem API-Aufruf:"
+	},
+	"api-keys.empty": {
+		"defaultMessage": "Noch keine API-Schlüssel"
+	},
+	"api-keys.empty.hint": {
+		"defaultMessage": "Ein Schlüssel gibt einem Skript oder einem anderen System Zugriff auf ausgewählte Bereiche."
+	},
+	"api-keys.error.expires": {
+		"defaultMessage": "Das Ablaufdatum muss heute oder später sein."
+	},
+	"api-keys.error.ip": {
+		"defaultMessage": "Keine gültige IP-Adresse und kein gültiges Netz: {entry}"
+	},
+	"api-keys.error.ip-count": {
+		"defaultMessage": "Höchstens {max} Einträge."
+	},
+	"api-keys.error.name": {
+		"defaultMessage": "Bitte einen Namen eingeben."
+	},
+	"api-keys.error.permissions": {
+		"defaultMessage": "Bitte mindestens einen Bereich freigeben."
+	},
+	"api-keys.expired": {
+		"defaultMessage": "Abgelaufen"
+	},
+	"api-keys.expired.since": {
+		"defaultMessage": "seit {date}"
+	},
+	"api-keys.expires": {
+		"defaultMessage": "Ablaufdatum"
+	},
+	"api-keys.expires.hint": {
+		"defaultMessage": "Leer lassen: kein Ablauf. Sonst gilt der Schlüssel bis zum Ende dieses Tages."
+	},
+	"api-keys.expires.never": {
+		"defaultMessage": "Kein Ablauf"
+	},
+	"api-keys.expires.until": {
+		"defaultMessage": "Gültig bis {date}"
+	},
+	"api-keys.intro": {
+		"defaultMessage": "Für Skripte und andere Systeme, die die API ohne Anmeldung nutzen. Ein Schlüssel kann höchstens die eigenen Rechte bekommen."
+	},
+	"api-keys.intro-admin": {
+		"defaultMessage": "Für Skripte und andere Systeme, die die API ohne Anmeldung nutzen. Als Admin sind hier die Schlüssel aller Benutzer zu sehen."
+	},
+	"api-keys.ip-binding": {
+		"defaultMessage": "IP-Bindung"
+	},
+	"api-keys.ip-binding.hint": {
+		"defaultMessage": "Leer lassen: von überall nutzbar. Sonst IP-Adressen oder Netze (CIDR), mehrere mit Komma getrennt."
+	},
+	"api-keys.ip-binding.none": {
+		"defaultMessage": "Von überall nutzbar"
+	},
+	"api-keys.ip-binding.only": {
+		"defaultMessage": "Nur von {ips}"
+	},
+	"api-keys.last-used": {
+		"defaultMessage": "Letzte Nutzung"
+	},
+	"api-keys.last-used.from": {
+		"defaultMessage": "von {ip}"
+	},
+	"api-keys.last-used.never": {
+		"defaultMessage": "Nie benutzt"
+	},
+	"api-keys.level.hidden": {
+		"defaultMessage": "Keine"
+	},
+	"api-keys.level.manage": {
+		"defaultMessage": "Verwalten"
+	},
+	"api-keys.level.view": {
+		"defaultMessage": "Ansehen"
+	},
+	"api-keys.name.placeholder": {
+		"defaultMessage": "z. B. Ticketsystem"
+	},
+	"api-keys.no-rights": {
+		"defaultMessage": "Zurzeit keine Rechte"
+	},
+	"api-keys.owner": {
+		"defaultMessage": "Besitzer: {name}"
+	},
+	"api-keys.owner-inactive": {
+		"defaultMessage": "Besitzer gesperrt, Schlüssel wirkungslos"
+	},
+	"api-keys.permissions": {
+		"defaultMessage": "Rechte"
+	},
+	"api-keys.permissions.hint": {
+		"defaultMessage": "Nur diese Bereiche der API sind mit dem Schlüssel erreichbar, nie Benutzer oder Einstellungen."
+	},
+	"api-keys.permissions.hint-limited": {
+		"defaultMessage": "Ein Schlüssel kann höchstens die eigenen Rechte bekommen. Höhere Stufen sind gesperrt."
+	},
+	"api-keys.revoke": {
+		"defaultMessage": "Widerrufen"
+	},
+	"api-keys.revoke.content": {
+		"defaultMessage": "Der Schlüssel „{name}“ funktioniert danach sofort nicht mehr. Das lässt sich nicht rückgängig machen."
+	},
+	"api-keys.revoke.title": {
+		"defaultMessage": "API-Schlüssel widerrufen"
+	},
+	"api-keys.revoked": {
+		"defaultMessage": "API-Schlüssel „{name}“ wurde widerrufen"
+	},
+	"api-keys.search": {
+		"defaultMessage": "API-Schlüssel durchsuchen"
+	},
+	"api-keys.validity": {
+		"defaultMessage": "Gültigkeit"
+	},
+	"api-keys.visibility": {
+		"defaultMessage": "Sichtbarkeit"
+	},
+	"api-keys.visibility.all": {
+		"defaultMessage": "Alle Elemente"
+	},
+	"api-keys.visibility.user": {
+		"defaultMessage": "Nur eigene Elemente"
+	},
 	"app.chunk-error": {
 		"defaultMessage": "Diese Seite konnte nicht geladen werden – FloppyGuard wurde vermutlich aktualisiert. Bitte die Seite neu laden."
 	},
@@ -227,14 +389,14 @@
 	"certificates.custom.warning": {
 		"defaultMessage": "Mit einem Passwort geschützte Schlüsseldateien werden nicht unterstützt."
 	},
+	"certificates.dns.cloudflare-settings-token": {
+		"defaultMessage": "Leer lassen oder Beispielwert stehen lassen: FloppyGuard nutzt dann den Token aus Einstellungen → Cloudflare, auch bei jeder Verlängerung."
+	},
 	"certificates.dns.credentials": {
 		"defaultMessage": "Inhalt der Anmeldedaten-Datei"
 	},
 	"certificates.dns.credentials-note": {
 		"defaultMessage": "Dieses Plugin erfordert eine Konfigurationsdatei, die einen API-Token oder andere Anmeldedaten für Ihren Anbieter enthält."
-	},
-	"certificates.dns.cloudflare-settings-token": {
-		"defaultMessage": "Leer lassen oder Beispielwert stehen lassen: FloppyGuard nutzt dann den Token aus Einstellungen → Cloudflare, auch bei jeder Verlängerung."
 	},
 	"certificates.dns.credentials-warning": {
 		"defaultMessage": "Diese Daten werden als Klartext in der Datenbank und in einer Datei gespeichert!"
@@ -1040,6 +1202,9 @@
 	"object.event.renewed": {
 		"defaultMessage": "{object} erneuert"
 	},
+	"object.event.revoked": {
+		"defaultMessage": "{object} widerrufen"
+	},
 	"object.event.sso-login": {
 		"defaultMessage": "SSO-Anmeldung"
 	},
@@ -1048,6 +1213,9 @@
 	},
 	"object.event.updated": {
 		"defaultMessage": "{object} aktualisiert"
+	},
+	"object.event.via-api-key": {
+		"defaultMessage": "mit API-Schlüssel „{name}“"
 	},
 	"offline": {
 		"defaultMessage": "Offline"
@@ -1183,6 +1351,9 @@
 	},
 	"settings": {
 		"defaultMessage": "Einstellungen"
+	},
+	"settings.api-keys": {
+		"defaultMessage": "API-Schlüssel"
 	},
 	"settings.application-update": {
 		"defaultMessage": "Anwendungsupdate"

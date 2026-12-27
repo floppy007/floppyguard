@@ -40,4 +40,27 @@ describe("EventFormatter", () => {
 		render(<EventFormatter row={row({ objectType: "", action: "updated", meta: { name: "x" } })} />);
 		expect(screen.getByText("x")).toBeTruthy();
 	});
+
+	it("names a created and a revoked API key", () => {
+		render(<EventFormatter row={row({ objectType: "api-key", action: "created", meta: { name: "ticket system" } })} />);
+		expect(screen.getByText("Created API key")).toBeTruthy();
+		expect(screen.getByText("ticket system")).toBeTruthy();
+		cleanup();
+		render(<EventFormatter row={row({ objectType: "api-key", action: "deleted", meta: { name: "ticket system" } })} />);
+		expect(screen.getByText("Revoked API key")).toBeTruthy();
+	});
+
+	it("says when a change was made with an API key", () => {
+		render(
+			<EventFormatter
+				row={row({ meta: { domainNames: ["a.example.com"], apiKey: { id: 3, name: "ticket system" } } })}
+			/>,
+		);
+		expect(screen.getByText('with API key "ticket system"')).toBeTruthy();
+	});
+
+	it("shows no API key note for a change made in a session", () => {
+		render(<EventFormatter row={row({ meta: { domainNames: ["a.example.com"] } })} />);
+		expect(screen.queryByText(/with API key/)).toBeNull();
+	});
 });

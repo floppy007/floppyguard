@@ -82,7 +82,7 @@ const getSubitemIcon = (label: string) => {
 	}
 };
 
-const menuItems: MenuItem[] = [
+export const menuItems: MenuItem[] = [
 	{
 		to: "/",
 		icon: IconLayoutGrid,
@@ -164,9 +164,9 @@ const menuItems: MenuItem[] = [
 				permissionSection: ADMIN,
 			},
 			{
+				// For everyone: every user manages their own API keys there
 				to: "/settings",
 				label: "settings",
-				permissionSection: ADMIN,
 			},
 		],
 	},

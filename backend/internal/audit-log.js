@@ -73,9 +73,10 @@ const internalAuditLog = {
 	 * @param   {Number}   [data.object_id]
 	 * @param   {Number}   [data.object_type]
 	 * @param   {Object}   [data.meta]
+	 * @param   {Object}   [trx]  transaction the entry belongs to
 	 * @returns {Promise}
 	 */
-	add: async (access, data) => {
+	add: async (access, data, trx) => {
 		if (typeof data.user_id === "undefined" || !data.user_id) {
 			data.user_id = access.token.getUserId(1);
 		}
@@ -84,14 +85,17 @@ const internalAuditLog = {
 			throw new errs.InternalValidationError("Audit log entry must contain an Action");
 		}
 
+		// Changes made with an API key must stay distinguishable from the owner's own
+		const apiKey = access?.apiKey ? { api_key: { id: access.apiKey.id, name: access.apiKey.name } } : {};
+
 		// Make sure at least 1 of the IDs are set and action
-		return await auditLogModel.query().insert({
+		return await auditLogModel.query(trx).insert({
 			user_id: data.user_id,
 			action: data.action,
 			object_type: data.object_type || "",
 			object_id: data.object_id || 0,
 			// F-42: never persist DNS tokens, private keys or passwords in the audit log
-			meta: redactSecrets(data.meta || {}),
+			meta: { ...redactSecrets(data.meta || {}), ...apiKey },
 		});
 	},
 };

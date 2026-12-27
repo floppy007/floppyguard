@@ -1,7 +1,9 @@
 {
 	"operationId": "refreshToken",
 	"summary": "Refresh your access token",
-	"tags": ["tokens"],
+	"tags": [
+		"tokens"
+	],
 	"security": [
 		{
 			"bearerAuth": []
@@ -18,10 +20,68 @@
 								"expires": "2025-02-04T20:40:46.340Z",
 								"token": "eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.ey...xaHKYr3Kk6MvkUjcC4"
 							}
+						},
+						"apiKey": {
+							"summary": "Called with an API key: description of the key, no session token",
+							"value": {
+								"api_key": {
+									"id": 3,
+									"name": "Ticket system",
+									"expires_on": null,
+									"permissions": {
+										"visibility": "all",
+										"proxy_hosts": "manage",
+										"redirection_hosts": "hidden",
+										"dead_hosts": "hidden",
+										"streams": "hidden",
+										"access_lists": "view",
+										"certificates": "manage"
+									}
+								}
+							}
 						}
 					},
 					"schema": {
-						"$ref": "../../components/token-object.json"
+						"oneOf": [
+							{
+								"$ref": "../../components/token-object.json"
+							},
+							{
+								"type": "object",
+								"additionalProperties": false,
+								"required": [
+									"api_key"
+								],
+								"properties": {
+									"api_key": {
+										"type": "object",
+										"required": [
+											"id",
+											"name",
+											"expires_on",
+											"permissions"
+										],
+										"properties": {
+											"id": {
+												"type": "integer"
+											},
+											"name": {
+												"type": "string"
+											},
+											"expires_on": {
+												"type": [
+													"integer",
+													"null"
+												]
+											},
+											"permissions": {
+												"$ref": "../../components/permission-object.json"
+											}
+										}
+									}
+								}
+							}
+						]
 					}
 				}
 			}

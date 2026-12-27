@@ -36,6 +36,21 @@ class User extends Model {
 		return super.$formatDatabaseJson(thisJson);
 	}
 
+	/**
+	 * The one definition of an account that may act: not deleted, not disabled.
+	 * @param   {number} id
+	 * @returns {Promise<User|undefined>} with its permission row
+	 */
+	static findActive(id) {
+		return User.query()
+			.where("id", id)
+			.andWhere("is_deleted", 0)
+			.andWhere("is_disabled", 0)
+			.allowGraph("[permissions]")
+			.withGraphFetched("[permissions]")
+			.first();
+	}
+
 	static get name() {
 		return "User";
 	}

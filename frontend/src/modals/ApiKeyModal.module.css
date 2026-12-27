@@ -1,0 +1,10 @@
+.active {
+	border-color: var(--tblr-primary) !important;
+}
+
+/* The whole key stays readable and can be marked by hand if copying fails */
+.key {
+	height: auto;
+	word-break: break-all;
+	user-select: all;
+}

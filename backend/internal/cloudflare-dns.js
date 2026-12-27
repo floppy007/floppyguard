@@ -24,6 +24,8 @@ const RECORD_ID_RE = /^[0-9a-f]{32}$/;
 const resolveActor = async (access) => {
 	const userId = access?.token?.getUserId?.(0) || 0;
 	if (!userId) return { userId: 0, isAdmin: false };
+	// An API key never acts as an administrator, also when its owner is one
+	if (access.apiKey) return { userId, isAdmin: false };
 	const user = await userModel.query().where("id", userId).andWhere("is_deleted", 0).first();
 	return { userId, isAdmin: Array.isArray(user?.roles) && user.roles.includes("admin") };
 };
@@ -239,6 +241,13 @@ const cloudflareDns = {
 
 	resolveActor,
 
+	/** Alles, wovon die Records eines Hosts abhängen: vor und nach dem Speichern vergleichbar */
+	dnsInputs: (host) => ({
+		domains: host.domain_names,
+		certificate: Number(host.certificate_id) || 0,
+		config: configOf(host).config || null,
+	}),
+
 	/** @internal for tests */
 	_getToken: getToken,
 	_api: api,
@@ -250,6 +259,8 @@ const cloudflareDns = {
 	 * @param {{userId: number, isAdmin: boolean}} actor  wer die Änderung auslöst
 	 * @param {{created?: Object}} [options]  created: sammelt die in diesem Lauf NEU angelegten Records
 	 *        (key -> {id, zone}), auch wenn der Lauf danach scheitert – übernommene Records zählen nicht
+	 * @param {boolean} [options.dnsUnchanged]  dnsInputs() ist gleich geblieben: ohne nutzbaren
+	 *        Token bleibt ein zuletzt erfolgreicher Stand dann stehen, statt als Fehler zu erscheinen
 	 */
 	syncProxyHost: async (host, actor, options = {}) => {
 		const { configKey, config } = configOf(host);
@@ -279,6 +290,7 @@ const cloudflareDns = {
 		const meta = { ...(host.meta || {}), [configKey]: { ...config } };
 		try {
 			const token = await getToken(host, actor);
+			if (!token && options.dnsUnchanged && config.status === "synced") return host;
 			if (!token) {
 				throw new Error(
 					actor?.isAdmin
@@ -362,7 +374,8 @@ const cloudflareDns = {
 		if (!config?.enabled || !hasRecords(config)) return;
 		try {
 			const token = await getToken(host, actor);
-			if (token) await removeRecords(token, config.records);
+			if (!token) throw new Error("No Cloudflare API token available for this account, please delete them in Cloudflare");
+			await removeRecords(token, config.records);
 		} catch (error) {
 			logger.warn(`Cloudflare records of proxy host ${host.id} could not be removed: ${error.message}`);
 		}

@@ -173,6 +173,7 @@ const internalProxyHost = {
 	 */
 	update: (access, data) => {
 		let thisData = data;
+		let dnsBefore = null;
 		if (thisData.certificate_id !== undefined) {
 			thisData.certificate_id = internalHost.normalizeCertificateId(thisData.certificate_id);
 		}
@@ -190,6 +191,7 @@ const internalProxyHost = {
 				return internalProxyHost.get(access, { id: thisData.id });
 			})
 			.then(async (row) => {
+				dnsBefore = cloudflareDns.dnsInputs(row);
 				await internalHost.assertAdvancedConfigAllowed(access, thisData, row);
 				return row;
 			})
@@ -269,7 +271,8 @@ const internalProxyHost = {
 						return internalNginx.configure(proxyHostModel, "proxy_host", row).then(async (new_meta) => {
 							row.meta = new_meta;
 							const actor = await cloudflareDns.resolveActor(access);
-							return cloudflareDns.syncProxyHost(row, actor).then((syncedRow) => {
+							const dnsUnchanged = _.isEqual(cloudflareDns.dnsInputs(row), dnsBefore);
+							return cloudflareDns.syncProxyHost(row, actor, { dnsUnchanged }).then((syncedRow) => {
 								return _.omit(internalHost.cleanRowCertificateMeta(syncedRow), omissions());
 							});
 						});

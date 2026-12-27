@@ -46,6 +46,7 @@ import {
 } from "src/hooks";
 import { agentInvalidations, invalidateWireGuard, wireGuardInvalidations } from "src/hooks/wireguardKeys";
 import { intl } from "src/locale/IntlProvider";
+import { copyText } from "src/modules/clipboard";
 import { showDeleteConfirmModal, showWireGuardQrModal } from "src/modals";
 import { AgentIngressSummary } from "./AgentIngressSummary";
 import styles from "./index.module.css";
@@ -303,25 +304,6 @@ function PreviewResult({ preview, current }: { preview: WireGuardPlanPreviewResp
 
 // ── Agent Section ──────────────────────────────────────────────────────────────
 
-/** Clipboard fallback for non-secure contexts: select a temporary textarea and execCommand("copy"). */
-function copyTextFallback(text: string): boolean {
-	const area = document.createElement("textarea");
-	area.value = text;
-	area.setAttribute("readonly", "");
-	area.style.position = "fixed";
-	area.style.opacity = "0";
-	document.body.appendChild(area);
-	area.select();
-	let ok = false;
-	try {
-		ok = document.execCommand("copy");
-	} catch {
-		ok = false;
-	}
-	document.body.removeChild(area);
-	return ok;
-}
-
 /** Hub-side tunnel URL for the installer: the hub's own address on the link's interface (IPv6 bracketed). */
 export function hubTunnelUrl(address: string | undefined): string {
 	const ip = (address ?? "").trim().replace(/\/\d+$/, "");
@@ -472,19 +454,10 @@ function AgentSection({
 		});
 	};
 
-	const handleCopy = (text: string) => {
-		const done = () => {
-			setCopied(true);
-			setTimeout(() => setCopied(false), 2000);
-		};
-		// navigator.clipboard only exists in a secure context (not on http://<hub>:81)
-		if (navigator.clipboard?.writeText) {
-			navigator.clipboard.writeText(text).then(done, () => {
-				if (copyTextFallback(text)) done();
-			});
-		} else if (copyTextFallback(text)) {
-			done();
-		}
+	const handleCopy = async (text: string) => {
+		if (!(await copyText(text))) return;
+		setCopied(true);
+		setTimeout(() => setCopied(false), 2000);
 	};
 
 	const handleResetToken = async (agentId: number) => {

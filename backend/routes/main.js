@@ -5,6 +5,7 @@ import internalCertificate from "../internal/certificate.js";
 import { isSetup } from "../setup.js";
 // FloppyGuard extension routes.
 import agentRoutes from "./agent.js";
+import apiKeysRoutes from "./api-keys.js";
 import auditLogRoutes from "./audit-log.js";
 import accessListsRoutes from "./nginx/access_lists.js";
 import oidcRoutes from "./oidc.js";
@@ -59,6 +60,7 @@ router.get(["", "/"], async (_, res /*, next*/) => {
 
 router.use("/schema", schemaRoutes);
 router.use("/tokens", tokensRoutes);
+router.use("/api-keys", apiKeysRoutes);
 router.use("/geo-filter", geoFilterRoutes);
 router.use("/notifications", notificationsRoutes);
 router.use("/cloudflare", cloudflareRoutes);
