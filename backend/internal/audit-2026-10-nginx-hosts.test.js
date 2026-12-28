@@ -232,7 +232,8 @@ describe("proxy-host create() with certificate_id 'new'", () => {
 			meta: {},
 		});
 		assert.equal(res.id, 9);
-		assert.deepEqual(patches, [{ certificate_id: 42 }]);
+		assert.equal(patches.length, 1);
+		assert.equal(patches[0].certificate_id, 42);
 		assert.equal(update.mock.callCount(), 0);
 		assert.equal(configure.mock.callCount(), 1);
 		assert.deepEqual(

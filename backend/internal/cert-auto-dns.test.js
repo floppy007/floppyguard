@@ -31,10 +31,14 @@ const {
 const { default: certificateModel } = await import("../models/certificate.js");
 const { default: userModel } = await import("../models/user.js");
 const { default: proxyHostModel } = await import("../models/proxy_host.js");
+const { default: redirectionHostModel } = await import("../models/redirection_host.js");
+const { default: deadHostModel } = await import("../models/dead_host.js");
 const { default: internalNginx } = await import("./nginx.js");
 const { default: internalAuditLog } = await import("./audit-log.js");
 const { default: internalHost } = await import("./host.js");
 const { default: internalProxyHost } = await import("./proxy-host.js");
+const { default: internalRedirectionHost } = await import("./redirection-host.js");
+const { default: internalDeadHost } = await import("./dead-host.js");
 const { default: cloudflareDns } = await import("./cloudflare-dns.js");
 const commonSchema = JSON.parse(fs.readFileSync(new URL("../schema/common.json", import.meta.url), "utf8"));
 
@@ -369,7 +373,8 @@ describe("proxy-host create() with a new certificate", () => {
 		const res = await internalProxyHost.create(access, body());
 		assert.equal(res.id, 73);
 		assert.deepEqual(m.order, ["dns-sync", "cert", "nginx", "dns-sync-final"]);
-		assert.deepEqual(m.patches, [{ certificate_id: 137 }]);
+		assert.equal(m.patches.length, 1);
+		assert.equal(m.patches[0].certificate_id, 137);
 		assert.equal(m.deleted.length, 0);
 	});
 
@@ -509,4 +514,100 @@ describe("certbot calls report a readable 400", () => {
 			/credentials could not be read/,
 		);
 	});
+});
+
+describe("SSL options of a host created together with its certificate", () => {
+	const kinds = [
+		["proxy host", internalProxyHost, proxyHostModel, { forward_host: "10.0.0.1" }],
+		["redirection host", internalRedirectionHost, redirectionHostModel, { forward_domain_name: "x.example.com" }],
+		["404 host", internalDeadHost, deadHostModel, {}],
+	];
+	const allOn = { ssl_forced: true, http2_support: true, hsts_enabled: true, hsts_subdomains: true };
+	const pickSsl = (o) => Object.fromEntries(Object.keys(allOn).map((k) => [k, o[k]]));
+
+	/** In-memory row; returns the row before the certificate, the row nginx is configured with, and the audit meta. */
+	const createHost = async (t, [, internal, model, extra], body, certError = null) => {
+		let row = null;
+		const seen = {};
+		t.mock.method(internalNginx, "assertSafeHostFields", () => {});
+		t.mock.method(internalHost, "assertHostnamesFree", async () => {});
+		t.mock.method(internalHost, "assertCertificateAccess", async () => {});
+		const qb = {
+			insertAndFetch: async (data) => {
+				row = { id: 80, ...data };
+				return { ...row };
+			},
+			where: () => qb,
+			patch: async (p) => {
+				Object.assign(row, p);
+				return 1;
+			},
+			deleteById: async () => 1,
+		};
+		t.mock.method(model, "query", () => qb);
+		t.mock.method(cloudflareDns, "resolveActor", async () => admin);
+		t.mock.method(cloudflareDns, "syncProxyHost", async (r) => r);
+		t.mock.method(internalCertificate, "createQuickCertificate", async () => {
+			seen.whileIssuing = { ...row };
+			if (certError) throw certError;
+			return { id: 137 };
+		});
+		t.mock.method(internal, "get", async () => ({ ...row }));
+		t.mock.method(internalNginx, "configure", async (_model, _type, r) => {
+			seen.nginx = { ...r };
+			return { nginx_online: true };
+		});
+		t.mock.method(internalNginx, "deleteConfig", async () => {});
+		t.mock.method(internalNginx, "reload", async () => {});
+		t.mock.method(internalAuditLog, "add", async (_access, entry) => {
+			seen.audit = entry.meta;
+		});
+		const promise = internal.create(access, { domain_names: ["n.example.com"], meta: {}, ...extra, ...body });
+		if (certError) await assert.rejects(promise, certError);
+		else await promise;
+		return { ...seen, row };
+	};
+
+	for (const kind of kinds) {
+		it(`${kind[0]}: requested options are applied once the certificate exists`, async (t) => {
+			const r = await createHost(t, kind, { certificate_id: "new", ...allOn });
+			assert.equal(r.nginx.certificate_id, 137);
+			assert.deepEqual(pickSsl(r.nginx), allOn);
+			// no redirect to https while there is no certificate yet
+			assert.equal(r.whileIssuing.ssl_forced, false);
+			// the 404 host writes its audit entry before the certificate is requested
+			if (kind[1] !== internalDeadHost) {
+				assert.equal(r.audit.certificate_id, 137);
+				assert.deepEqual(pickSsl(r.audit), allOn);
+			}
+		});
+
+		it(`${kind[0]}: options that were not requested stay off, HSTS needs force SSL`, async (t) => {
+			const r = await createHost(t, kind, { certificate_id: "new", ...allOn, ssl_forced: false });
+			assert.deepEqual(pickSsl(r.nginx), {
+				ssl_forced: false,
+				http2_support: true,
+				hsts_enabled: false,
+				hsts_subdomains: false,
+			});
+		});
+
+		it(`${kind[0]}: without a certificate the options are still switched off`, async (t) => {
+			const r = await createHost(t, kind, { certificate_id: 0, ...allOn });
+			assert.equal(r.whileIssuing, undefined);
+			assert.equal(r.nginx.ssl_forced, false);
+			assert.equal(r.nginx.hsts_enabled, false);
+		});
+
+		it(`${kind[0]}: a failed certificate never leaves force SSL on`, async (t) => {
+			const r = await createHost(
+				t,
+				kind,
+				{ certificate_id: "new", ...allOn },
+				new errs.ValidationError("no cert"),
+			);
+			assert.equal(r.row.ssl_forced, false);
+			assert.equal(r.nginx, undefined);
+		});
+	}
 });

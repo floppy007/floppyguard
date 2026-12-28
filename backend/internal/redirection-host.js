@@ -54,10 +54,9 @@ const internalRedirectionHost = {
 						.createQuickCertificate(access, thisData)
 						.then((cert) => {
 							// link the new cert; the single re-fetch/configure below picks it up
-							return redirectionHostModel
-								.query()
-								.where({ id: row.id })
-								.patch({ certificate_id: cert.id });
+							const patch = internalHost.newCertificatePatch(data, cert.id);
+							_.assign(thisData, patch);
+							return redirectionHostModel.query().where({ id: row.id }).patch(patch);
 						})
 						.then(() => {
 							return row;

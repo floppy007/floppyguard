@@ -136,6 +136,24 @@ const internalHost = {
 	},
 
 	/**
+	 * Patch, der einem neu angelegten Host sein eben ausgestelltes Zertifikat gibt. Angelegt wird der Host noch
+	 * ohne Zertifikat, dabei schaltet cleanSslHstsData() die SSL-Optionen aus (sonst gäbe es eine Umleitung auf
+	 * https ohne Zertifikat). Hier kommen die Optionen aus der ursprünglichen Anfrage zurück.
+	 *
+	 * @param   {object} requested      Anfragedaten, nicht das Ergebnis von cleanSslHstsData()
+	 * @param   {number} certificateId
+	 * @returns {object}
+	 */
+	newCertificatePatch: (requested, certificateId) =>
+		_.pick(internalHost.cleanSslHstsData({ ...requested, certificate_id: certificateId }), [
+			"certificate_id",
+			"ssl_forced",
+			"http2_support",
+			"hsts_enabled",
+			"hsts_subdomains",
+		]),
+
+	/**
 	 * used by the getAll functions of hosts, this removes the certificate meta if present
 	 *
 	 * @param   {Array}  rows

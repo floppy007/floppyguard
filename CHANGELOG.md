@@ -5,6 +5,24 @@ This project diverges from upstream nginx-proxy-manager starting at v1.0.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.8.1] - 2026-12-28
+
+No database migration. Agent script stays at 1.6.1.
+
+### English
+
+#### Fixed
+
+- **SSL options were lost when a host was created together with a new certificate.** Force SSL, HTTP/2 and HSTS were switched off because the certificate did not exist yet, and nothing switched them on again afterwards. They are now applied as requested as soon as the certificate is issued, for proxy hosts, redirections and 404 hosts. Existing hosts are not changed.
+- The audit log entry of such a proxy host or redirection names the new certificate and the options as saved.
+
+### Deutsch
+
+#### Behoben
+
+- **SSL-Optionen gingen verloren, wenn ein Host zusammen mit einem neuen Zertifikat angelegt wurde.** SSL erzwingen, HTTP/2 und HSTS wurden ausgeschaltet, weil es das Zertifikat noch nicht gab, und danach nicht wieder eingeschaltet. Jetzt gelten sie wie angefordert, sobald das Zertifikat ausgestellt ist, bei Proxy-Hosts, Weiterleitungen und 404-Hosts. Bestehende Hosts werden nicht verändert.
+- Der Audit-Log-Eintrag eines solchen Proxy-Hosts oder einer solchen Weiterleitung nennt das neue Zertifikat und die Optionen wie gespeichert.
+
 ## [2.8.0] - 2026-12-27
 
 Personal API keys. Database migration `api_key` (new table, runs at start). Agent script stays at 1.6.1.

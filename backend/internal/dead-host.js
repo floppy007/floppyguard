@@ -59,7 +59,7 @@ const internalDeadHost = {
 			const cert = await internalCertificate.createQuickCertificate(access, data);
 
 			// link the new cert; the single re-fetch/configure below picks it up
-			await deadHostModel.query().where({ id: row.id }).patch({ certificate_id: cert.id });
+			await deadHostModel.query().where({ id: row.id }).patch(internalHost.newCertificatePatch(data, cert.id));
 		}
 
 		// re-fetch with cert

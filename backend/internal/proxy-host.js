@@ -58,7 +58,10 @@ const internalProxyHost = {
 			})
 			.then((row) => {
 				if (createCertificate) {
-					return internalProxyHost.issueCertificateForNewHost(access, row, thisData);
+					return internalProxyHost.issueCertificateForNewHost(access, row, data).then((issued) => {
+						_.assign(thisData, issued.patch);
+						return issued.row;
+					});
 				}
 				return row;
 			})
@@ -106,8 +109,8 @@ const internalProxyHost = {
 	 *
 	 * @param {Access} access
 	 * @param {Object} row       der eben angelegte Host (noch ohne nginx-Konfiguration)
-	 * @param {Object} thisData  die Anfragedaten (domain_names, meta)
-	 * @returns {Promise<Object>} row
+	 * @param {Object} thisData  die Anfragedaten (domain_names, meta, SSL-Optionen)
+	 * @returns {Promise<{row: Object, patch: Object}>} patch: Zertifikat und SSL-Optionen, wie gespeichert
 	 */
 	issueCertificateForNewHost: async (access, row, thisData) => {
 		let current = row;
@@ -127,8 +130,9 @@ const internalProxyHost = {
 				meta: thisData.meta,
 			});
 			// link the new cert; the single re-fetch/configure in create() picks it up
-			await proxyHostModel.query().where({ id: row.id }).patch({ certificate_id: cert.id });
-			return current;
+			const patch = internalHost.newCertificatePatch(thisData, cert.id);
+			await proxyHostModel.query().where({ id: row.id }).patch(patch);
+			return { row: current, patch };
 		} catch (err) {
 			await internalProxyHost.rollbackNewHost(access, row, actor, created);
 			logger.warn(
