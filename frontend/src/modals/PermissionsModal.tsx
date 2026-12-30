@@ -33,6 +33,7 @@ const PermissionsModal = EasyModal.create(({ id, visible, remove }: Props) => {
 			remove();
 			queryClient.invalidateQueries({ queryKey: ["users"] });
 			queryClient.invalidateQueries({ queryKey: ["user"] });
+			queryClient.invalidateQueries({ queryKey: ["api-keys"] });
 		} catch (err: any) {
 			setErrorMsg(<T id={err.message} />);
 		}

@@ -34,6 +34,8 @@ import { copyText } from "src/modules/clipboard";
 import styles from "./ApiKeyModal.module.css";
 
 const MAX_ALLOWED_IPS = 20;
+// The database keeps 32 bit Unix seconds, they end on 19 January 2038 03:14 UTC. This day ends before that in every time zone.
+const LAST_EXPIRY_DAY = "2038-01-17";
 const VISIBILITIES: ApiKeyVisibility[] = ["user", "all"];
 
 const showApiKeyModal = () => {
@@ -82,8 +84,10 @@ const ApiKeyModal = EasyModal.create(({ visible, remove }: InnerModalProps) => {
 		let expiresOn: number | null = null;
 		if (expires) {
 			expiresOn = endOfLocalDay(expires);
-			if (expiresOn === null || expiresOn <= Date.now() / 1000) {
-				found.expires = t("api-keys.error.expires");
+			if (expiresOn === null || expiresOn <= Date.now() / 1000 || expires > LAST_EXPIRY_DAY) {
+				found.expires = t("api-keys.error.expires", {
+					max: intl.formatDate(`${LAST_EXPIRY_DAY}T12:00:00`, { dateStyle: "medium" }),
+				});
 			}
 		}
 		const ips = splitAllowedIps(allowedIps);
@@ -114,6 +118,7 @@ const ApiKeyModal = EasyModal.create(({ visible, remove }: InnerModalProps) => {
 			});
 			setCreatedKey(created.key);
 			queryClient.invalidateQueries({ queryKey: API_KEYS_QUERY_KEY });
+			queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
 		} catch (err) {
 			setSubmitError(err instanceof Error ? err.message : String(err));
 		}
@@ -343,12 +348,17 @@ const ApiKeyModal = EasyModal.create(({ visible, remove }: InnerModalProps) => {
 								type="date"
 								className={cn("form-control", { "is-invalid": errors.expires })}
 								min={localToday()}
-								aria-describedby="api-key-expires-hint"
+								max={LAST_EXPIRY_DAY}
+								aria-describedby={cn("api-key-expires-hint", { "api-key-expires-error": errors.expires })}
 								aria-invalid={errors.expires ? true : undefined}
 								value={expires}
 								onChange={(e) => setExpires(e.target.value)}
 							/>
-							{errors.expires ? <div className="invalid-feedback">{errors.expires}</div> : null}
+							{errors.expires ? (
+								<div className="invalid-feedback" id="api-key-expires-error">
+									{errors.expires}
+								</div>
+							) : null}
 							<div className="form-hint" id="api-key-expires-hint">
 								<T id="api-keys.expires.hint" />
 							</div>
@@ -365,12 +375,16 @@ const ApiKeyModal = EasyModal.create(({ visible, remove }: InnerModalProps) => {
 								autoComplete="off"
 								spellCheck={false}
 								placeholder="10.0.0.5, 192.168.1.0/24"
-								aria-describedby="api-key-ips-hint"
+								aria-describedby={cn("api-key-ips-hint", { "api-key-ips-error": errors.allowedIps })}
 								aria-invalid={errors.allowedIps ? true : undefined}
 								value={allowedIps}
 								onChange={(e) => setAllowedIps(e.target.value)}
 							/>
-							{errors.allowedIps ? <div className="invalid-feedback">{errors.allowedIps}</div> : null}
+							{errors.allowedIps ? (
+								<div className="invalid-feedback" id="api-key-ips-error">
+									{errors.allowedIps}
+								</div>
+							) : null}
 							<div className="form-hint" id="api-key-ips-hint">
 								<T id="api-keys.ip-binding.hint" />
 							</div>

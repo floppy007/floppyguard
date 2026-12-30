@@ -62,7 +62,7 @@
   "api-keys.created.usage": "Use it as an HTTP header with every API call:",
   "api-keys.empty": "No API keys yet",
   "api-keys.empty.hint": "A key gives a script or another system access to selected sections.",
-  "api-keys.error.expires": "The expiry date must be today or later.",
+  "api-keys.error.expires": "The expiry date must be between today and {max}.",
   "api-keys.error.ip": "Not a valid IP address or network: {entry}",
   "api-keys.error.ip-count": "At most {max} entries.",
   "api-keys.error.name": "Please enter a name.",

@@ -26,7 +26,7 @@ export default function TableWrapper() {
 					await deleteUser(id);
 					showObjectSuccess("user", "deleted");
 				},
-				invalidations: [["users"], ["user", id]],
+				invalidations: [["users"], ["user", id], ["api-keys"]],
 				children: <T id="object.delete.content" tData={{ object: "user" }} />,
 			}),
 		[],
@@ -42,6 +42,7 @@ export default function TableWrapper() {
 			} finally {
 				queryClient.invalidateQueries({ queryKey: ["users"] });
 				queryClient.invalidateQueries({ queryKey: ["user", id] });
+				queryClient.invalidateQueries({ queryKey: ["api-keys"] });
 			}
 		},
 		[queryClient],

@@ -28,7 +28,7 @@ const confirmRevoke = (key: ApiKey) =>
 			await revokeApiKey(key.id);
 			showSuccess(t("api-keys.revoked", { name: key.name }));
 		},
-		invalidations: [API_KEYS_QUERY_KEY],
+		invalidations: [API_KEYS_QUERY_KEY, ["audit-logs"]],
 		children: <T id="api-keys.revoke.content" data={{ name: key.name }} />,
 	});
 

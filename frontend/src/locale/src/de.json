@@ -189,7 +189,7 @@
 		"defaultMessage": "Ein Schlüssel gibt einem Skript oder einem anderen System Zugriff auf ausgewählte Bereiche."
 	},
 	"api-keys.error.expires": {
-		"defaultMessage": "Das Ablaufdatum muss heute oder später sein."
+		"defaultMessage": "Das Ablaufdatum muss zwischen heute und dem {max} liegen."
 	},
 	"api-keys.error.ip": {
 		"defaultMessage": "Keine gültige IP-Adresse und kein gültiges Netz: {entry}"

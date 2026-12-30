@@ -50,17 +50,19 @@ const internalRedirectionHost = {
 			})
 			.then((row) => {
 				if (createCertificate) {
-					return internalCertificate
-						.createQuickCertificate(access, thisData)
-						.then((cert) => {
+					return internalHost.whileIssuing("redirection_host", row.id, async () => {
+						try {
+							const cert = await internalCertificate.createQuickCertificate(access, thisData);
 							// link the new cert; the single re-fetch/configure below picks it up
 							const patch = internalHost.newCertificatePatch(data, cert.id);
+							await redirectionHostModel.query().where({ id: row.id }).patch(patch);
 							_.assign(thisData, patch);
-							return redirectionHostModel.query().where({ id: row.id }).patch(patch);
-						})
-						.then(() => {
 							return row;
-						});
+						} catch (err) {
+							await internalNginx.removeNewHost(redirectionHostModel, "redirection_host", row);
+							throw err;
+						}
+					});
 				}
 				return row;
 			})
@@ -114,6 +116,7 @@ const internalRedirectionHost = {
 
 		return access
 			.can("redirection_hosts:update", thisData.id)
+			.then(() => internalHost.assertNotIssuing("redirection_host", thisData.id))
 			.then(() => internalNginx.assertSafeHostFields("redirection_host", thisData))
 			.then(() => internalHost.assertHostnamesFree(thisData.domain_names, "redirection", thisData.id))
 			.then(() => {
@@ -248,6 +251,7 @@ const internalRedirectionHost = {
 	delete: (access, data) => {
 		return access
 			.can("redirection_hosts:delete", data.id)
+			.then(() => internalHost.assertNotIssuing("redirection_host", data.id))
 			.then(() => {
 				return internalRedirectionHost.get(access, { id: data.id });
 			})
@@ -293,6 +297,7 @@ const internalRedirectionHost = {
 	enable: (access, data) => {
 		return access
 			.can("redirection_hosts:update", data.id)
+			.then(() => internalHost.assertNotIssuing("redirection_host", data.id))
 			.then(() => {
 				return internalRedirectionHost.get(access, {
 					id: data.id,
@@ -344,6 +349,7 @@ const internalRedirectionHost = {
 	disable: (access, data) => {
 		return access
 			.can("redirection_hosts:update", data.id)
+			.then(() => internalHost.assertNotIssuing("redirection_host", data.id))
 			.then(() => {
 				return internalRedirectionHost.get(access, { id: data.id });
 			})

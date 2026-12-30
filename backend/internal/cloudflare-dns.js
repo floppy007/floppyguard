@@ -1,3 +1,4 @@
+import _ from "lodash";
 import certificateModel from "../models/certificate.js";
 import proxyHostModel from "../models/proxy_host.js";
 import userModel from "../models/user.js";
@@ -102,7 +103,7 @@ const findZone = async (token, domain, cache = new Map()) => {
 	throw new Error(`No Cloudflare zone is available for ${domain}`);
 };
 
-const syncRecord = async ({ token, zone, domain, type, content, proxied, recordId, onCreate }) => {
+const syncRecord = async ({ token, zone, domain, type, content, proxied, recordId, onCreate, onAdopt }) => {
 	const body = { type, name: domain, content, proxied, ttl: 1, comment: MANAGED_COMMENT };
 	if (
 		typeof recordId === "string" &&
@@ -146,6 +147,7 @@ const syncRecord = async ({ token, zone, domain, type, content, proxied, recordI
 	// einer, der woandershin zeigt, bleibt unangetastet.
 	const ours = records.length === 1 && records[0].content === content ? records[0] : null;
 	if (ours && RECORD_ID_RE.test(String(ours.id))) {
+		onAdopt?.({ zone: zone.id, id: ours.id, before: _.pick(ours, ["type", "name", "content", "proxied", "ttl", "comment"]) });
 		return await api(token, `/zones/${zone.id}/dns_records/${encodeURIComponent(ours.id)}`, {
 			method: "PUT",
 			body: JSON.stringify(body),
@@ -205,8 +207,9 @@ const removeRecords = async (token, records, keepIds = new Set(), keepNames = ne
 };
 
 const configOf = (host) => {
-	const configKey = host.meta?.cloudflareDns ? "cloudflareDns" : "cloudflare_dns";
-	return { configKey, config: host.meta?.[configKey] };
+	const configKey = CONFIG_KEYS.find((key) => _.isPlainObject(host.meta?.[key])) || "cloudflare_dns";
+	const config = host.meta?.[configKey];
+	return { configKey, config: _.isPlainObject(config) ? config : undefined };
 };
 
 const hasRecords = (config) => Boolean(config?.records && Object.keys(config.records).length);
@@ -214,7 +217,9 @@ const hasRecords = (config) => Boolean(config?.records && Object.keys(config.rec
 const cloudflareDns = {
 	/**
 	 * Entfernt serverseitige Felder (records, status, error, syncedAt) aus
-	 * Client-Meta und übernimmt sie aus den gespeicherten Daten.
+	 * Client-Meta und übernimmt sie aus den gespeicherten Daten. Fehlt der Cloudflare-Block in der Anfrage,
+	 * bleibt der gespeicherte stehen: sonst wären die Records vergessen, bei Cloudflare aber noch da.
+	 * Abgeschaltet wird mit enabled: false.
 	 *
 	 * @param {Object|undefined} incomingMeta  meta aus der Anfrage
 	 * @param {Object|undefined} storedMeta    meta des gespeicherten Hosts
@@ -222,19 +227,17 @@ const cloudflareDns = {
 	 */
 	sanitizeMeta: (incomingMeta, storedMeta) => {
 		if (!incomingMeta || typeof incomingMeta !== "object" || Array.isArray(incomingMeta)) return incomingMeta;
-		const out = { ...incomingMeta };
-		for (const key of CONFIG_KEYS) {
-			const config = out[key];
-			if (!config || typeof config !== "object" || Array.isArray(config)) continue;
-			const clean = { ...config };
-			for (const field of SERVER_FIELDS) delete clean[field];
-			const stored = storedMeta?.[key];
-			if (stored && typeof stored === "object") {
-				for (const field of SERVER_FIELDS) {
-					if (stored[field] !== undefined) clean[field] = stored[field];
-				}
-			}
-			out[key] = clean;
+		const out = _.omit(incomingMeta, CONFIG_KEYS);
+		const sentKey = CONFIG_KEYS.find((key) => _.isPlainObject(incomingMeta[key]));
+		const { configKey, config: stored } = configOf({ meta: storedMeta });
+		if (sentKey) {
+			// Genau ein Block, unter dem gespeicherten Namen: ein zweiter würde den mit den Records verdecken
+			out[stored ? configKey : sentKey] = {
+				..._.omit(incomingMeta[sentKey], SERVER_FIELDS),
+				..._.pick(stored, SERVER_FIELDS),
+			};
+		} else if (stored) {
+			out[configKey] = stored;
 		}
 		return out;
 	},
@@ -259,6 +262,7 @@ const cloudflareDns = {
 	 * @param {{userId: number, isAdmin: boolean}} actor  wer die Änderung auslöst
 	 * @param {{created?: Object}} [options]  created: sammelt die in diesem Lauf NEU angelegten Records
 	 *        (key -> {id, zone}), auch wenn der Lauf danach scheitert – übernommene Records zählen nicht
+	 * @param {Array} [options.adopted]  sammelt die übernommenen Records mit ihrem Stand davor
 	 * @param {boolean} [options.dnsUnchanged]  dnsInputs() ist gleich geblieben: ohne nutzbaren
 	 *        Token bleibt ein zuletzt erfolgreicher Stand dann stehen, statt als Fehler zu erscheinen
 	 */
@@ -324,6 +328,7 @@ const cloudflareDns = {
 									options.created[createdKey] = entry;
 								}
 							: undefined,
+						onAdopt: options.adopted ? (entry) => options.adopted.push(entry) : undefined,
 					});
 					records[key] = { id: record.id, zone: zone.name };
 				}
@@ -368,10 +373,35 @@ const cloudflareDns = {
 		}
 	},
 
-	/** Beim Löschen eines Hosts: dessen Records bei Cloudflare entfernen. Fehler blockieren das Löschen nicht. */
+	/**
+	 * Nach einem gescheiterten Anlegen: übernommene, von Hand angelegte Records auf ihren Stand davor zurücksetzen
+	 * (Proxy-Status, TTL, Kommentar). Was inzwischen jemand anders geändert hat, bleibt unangetastet.
+	 *
+	 * @param {Object} host
+	 * @param {Object} actor
+	 * @param {Array}  adopted  aus syncProxyHost(..., {adopted})
+	 */
+	restoreAdoptedRecords: async (host, actor, adopted) => {
+		for (const { zone, id, before } of adopted || []) {
+			try {
+				const token = await getToken(host, actor);
+				if (!token) throw new Error("No Cloudflare API token available");
+				const url = `/zones/${encodeURIComponent(zone)}/dns_records/${encodeURIComponent(id)}`;
+				const current = await api(token, url);
+				if (current.comment !== MANAGED_COMMENT || current.content !== before.content) continue;
+				await api(token, url, { method: "PUT", body: JSON.stringify({ ...before, comment: before.comment || "" }) });
+			} catch (error) {
+				logger.warn(
+					`Cloudflare record ${before.name} (${before.type}) could not be set back after the failed proxy host ${host.id}, please check it in Cloudflare: ${error.message}`,
+				);
+			}
+		}
+	},
+
+	/** Beim Löschen eines Hosts: dessen Records bei Cloudflare entfernen, auch wenn das Abschalten sie nicht entfernen konnte. Fehler blockieren das Löschen nicht. */
 	removeProxyHost: async (host, actor) => {
 		const { config } = configOf(host);
-		if (!config?.enabled || !hasRecords(config)) return;
+		if (!hasRecords(config)) return;
 		try {
 			const token = await getToken(host, actor);
 			if (!token) throw new Error("No Cloudflare API token available for this account, please delete them in Cloudflare");

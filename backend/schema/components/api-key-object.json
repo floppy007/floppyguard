@@ -59,7 +59,7 @@
 				"null"
 			],
 			"description": "Unix seconds, null: no expiry",
-			"maximum": 4294967295,
+			"maximum": 2147483647,
 			"example": null
 		},
 		"last_used_on": {

@@ -11,12 +11,16 @@ for (const name of ["DB_MYSQL_HOST", "DB_POSTGRES_HOST"]) delete process.env[nam
 process.env.NODE_CONFIG_DIR = dir;
 process.env.DB_SQLITE_FILE = join(dir, "test.sqlite");
 process.env.DATA_DIR = dir;
+process.env.FG_CLOUDFLARE_CONFIG = join(dir, "cloudflare.json");
+delete process.env.CLOUDFLARE_API_TOKEN;
 
 const { default: db } = await import("../db.js");
 const { default: app } = await import("../app.js");
 const { migrateUp } = await import("../migrate.js");
 const { getCompiledSchema } = await import("../schema/index.js");
 const { default: internalAuditLog } = await import("./audit-log.js");
+const { default: errs } = await import("../lib/error.js");
+const { default: internalCertificate } = await import("./certificate.js");
 const { default: cloudflareDns } = await import("./cloudflare-dns.js");
 const { default: internalNginx } = await import("./nginx.js");
 const { default: TokenModel } = await import("../models/token.js");
@@ -162,6 +166,17 @@ describe("managing API keys", () => {
 		assert.equal((await post({ permissions: { visibility: "all" } })).status, 400);
 		assert.equal((await post({ permissions: { users: "manage" } })).status, 400);
 		assert.equal((await post({ user_id: 1 })).status, 400);
+	});
+
+	it("accepts expiry dates only as far as every database can store them", async () => {
+		const last = 2147483647;
+		assert.equal((await createKey(admin, { expires_on: last })).expires_on, last);
+		const res = await call("POST", "/api-keys", {
+			token: admin.token,
+			ip: "203.0.113.9",
+			body: { name: "late", permissions: TICKET, expires_on: last + 1 },
+		});
+		assert.equal(res.status, 400);
 	});
 
 	it("shows users their own keys, admins all, and lets both revoke accordingly", async () => {
@@ -419,4 +434,103 @@ describe("PUT /nginx/proxy-hosts (contract for API clients)", () => {
 		assert.equal(row.meta.geo_filter, true);
 		assert.equal(row.meta.custom, undefined);
 	});
+
+	it("keeps the Cloudflare DNS block when meta comes without it, and switches it off with enabled: false", async (t) => {
+		const records = { "dns.example.com|A": { id: "a".repeat(32), zone: "example.com" } };
+		const block = { enabled: true, proxied: false, status: "synced", records };
+		const host = await insertHost("dns.example.com", { meta: { cloudflare_dns: block } });
+		const { key } = await createKey(admin);
+		const synced = [];
+		t.mock.method(cloudflareDns, "syncProxyHost", async (row) => {
+			synced.push(row.meta.cloudflare_dns);
+			return row;
+		});
+		const put = async (meta) => {
+			const res = await call("PUT", `/nginx/proxy-hosts/${host.id}`, { token: key, body: { meta } });
+			assert.equal(res.status, 200, JSON.stringify(res.body));
+			return (await proxyHostModel.query().findById(host.id)).meta;
+		};
+		for (const meta of [{ geo_filter: true }, { geo_filter: true, cloudflare_dns: null }]) {
+			const saved = await put(meta);
+			assert.equal(saved.geo_filter, true);
+			assert.deepEqual(saved.cloudflare_dns, block);
+		}
+		const off = await put({ cloudflare_dns: { enabled: false } });
+		assert.equal(off.cloudflare_dns.enabled, false);
+		// the sync still knows the records it has to remove
+		assert.deepEqual(synced.at(-1).records, records);
+	});
+
+	for (const [path, extra] of [
+		["redirection-hosts", { forward_scheme: "https", forward_http_code: 301, forward_domain_name: "x.example.com" }],
+		["dead-hosts", {}],
+	]) {
+		it(`${path}: the domain is free again after a failed certificate`, async (t) => {
+			const mock = t.mock.method(internalCertificate, "createQuickCertificate", async () => {
+				throw new errs.ValidationError("no certificate");
+			});
+			const body = { domain_names: [`retry-${path}.example.com`], certificate_id: "new", meta: {}, ...extra };
+			const failed = await call("POST", `/nginx/${path}`, { token: admin.token, body });
+			assert.equal(failed.status, 400);
+			assert.equal(failed.body.error.message, "no certificate");
+			assert.deepEqual((await call("GET", `/nginx/${path}`, { token: admin.token })).body, []);
+			mock.mock.restore();
+			const retry = await call("POST", `/nginx/${path}`, { token: admin.token, body: { ...body, certificate_id: 0 } });
+			assert.equal(retry.status, 201, JSON.stringify(retry.body));
+		});
+	}
+
+	it("removes the Cloudflare records of a disabled host when DNS is switched off", async (t) => {
+		const records = { "off.example.com|A": { id: "b".repeat(32), zone: "example.com" } };
+		const host = await insertHost("off.example.com", {
+			enabled: false,
+			meta: { cloudflare_dns: { enabled: true, status: "synced", records } },
+		});
+		const sync = t.mock.method(cloudflareDns, "syncProxyHost", async (row) => row);
+		const put = (meta) => call("PUT", `/nginx/proxy-hosts/${host.id}`, { token: admin.token, body: { meta } });
+		assert.equal((await put({ cloudflare_dns: { enabled: true } })).status, 200);
+		assert.equal(sync.mock.callCount(), 0);
+		assert.equal((await put({ cloudflare_dns: { enabled: false } })).status, 200);
+		assert.deepEqual(sync.mock.calls[0].arguments[0].meta.cloudflare_dns.records, records);
+	});
+
+	for (const [path, extra] of [
+		["proxy-hosts", { forward_scheme: "http", forward_host: "10.0.0.9", forward_port: 80 }],
+		["redirection-hosts", { forward_scheme: "https", forward_http_code: 301, forward_domain_name: "x.example.com" }],
+		["dead-hosts", {}],
+	]) {
+		it(`${path}: no other change is accepted while the first certificate is being requested`, async (t) => {
+			let fail;
+			const started = new Promise((resolve) => {
+				t.mock.method(internalCertificate, "createQuickCertificate", () => {
+					resolve();
+					return new Promise((_resolve, reject) => {
+						fail = () => reject(new errs.ValidationError("no certificate"));
+					});
+				});
+			});
+			const domain = `pending-${path}.example.com`;
+			const creating = call("POST", `/nginx/${path}`, {
+				token: admin.token,
+				body: { domain_names: [domain], certificate_id: "new", meta: {}, ...extra },
+			});
+			await started;
+			const find = async () =>
+				(await call("GET", `/nginx/${path}`, { token: admin.token })).body.find((h) => h.domain_names[0] === domain);
+			const url = `/nginx/${path}/${(await find()).id}`;
+			for (const [method, target, body] of [
+				["PUT", url, { certificate_id: 0 }],
+				["POST", `${url}/disable`],
+				["POST", `${url}/enable`],
+				["DELETE", url],
+			]) {
+				const res = await call(method, target, { token: admin.token, body });
+				assert.equal(res.status, 400, `${method} ${target}`);
+				assert.match(res.body.error.message, /being requested/);
+			}
+			fail();
+			assert.equal((await creating).status, 400);
+			assert.equal(await find(), undefined);
+		});
+	}
 });

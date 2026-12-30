@@ -74,6 +74,20 @@ describe("Cloudflare DNS meta", () => {
 		assert.equal(out.cloudflare_dns.records["a.example.com|A"].id, "a".repeat(32));
 	});
 
+	it("keeps exactly one block, so none can hide the one with the records", () => {
+		const records = { "a.example.com|A": { id: "a".repeat(32) } };
+		const stored = { cloudflare_dns: { enabled: true, records } };
+		for (const junk of ["x", [1], 1, true, null]) {
+			const out = cloudflareDns.sanitizeMeta({ cloudflareDns: junk, cloudflare_dns: { enabled: true } }, stored);
+			assert.deepEqual(out, { cloudflare_dns: { enabled: true, records } });
+		}
+		const both = cloudflareDns.sanitizeMeta({ cloudflareDns: {}, cloudflare_dns: { enabled: true } }, stored);
+		assert.deepEqual(both, { cloudflare_dns: { records } });
+		assert.deepEqual(cloudflareDns.sanitizeMeta({ cloudflareDns: "x", geo_filter: true }, undefined), {
+			geo_filter: true,
+		});
+	});
+
 	it("gives the server-wide token only to admins", async () => {
 		const host = { id: 1, domain_names: ["a.example.com"], certificate_id: 0 };
 		const prev = process.env.CLOUDFLARE_API_TOKEN;

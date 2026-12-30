@@ -83,6 +83,26 @@ describe("ApiKeyModal", () => {
 		expect(await screen.findByText(KEY)).toBeTruthy();
 	});
 
+	it("names the reason of a wrong expiry date or IP to screen readers and sends nothing", async () => {
+		await open(plainUser);
+		fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "x" } });
+		fireEvent.click(radio("certificates", "manage"));
+		const expires = document.getElementById("api-key-expires") as HTMLInputElement;
+		const ips = document.getElementById("api-key-ips") as HTMLInputElement;
+		fireEvent.change(expires, { target: { value: "2038-01-18" } });
+		fireEvent.change(ips, { target: { value: "10.0.0.999" } });
+		await submit();
+		for (const [input, text] of [
+			[expires, /2038/],
+			[ips, /10\.0\.0\.999/],
+		] as const) {
+			const ids = input.getAttribute("aria-describedby")?.split(" ") ?? [];
+			expect(ids).toHaveLength(2);
+			expect(document.getElementById(ids[1])?.textContent).toMatch(text);
+		}
+		expect(api.createApiKey).not.toHaveBeenCalled();
+	});
+
 	it("starts with no rights at all and the narrow visibility", async () => {
 		await open(plainUser);
 		for (const section of ["proxyHosts", "redirectionHosts", "deadHosts", "streams", "accessLists", "certificates"]) {
@@ -145,7 +165,7 @@ describe("ApiKeyModal", () => {
 		fireEvent.change(screen.getByLabelText(/Name/), { target: { value: " ticket system " } });
 		fireEvent.click(radio("proxyHosts", "view"));
 		fireEvent.click(radio("certificates", "manage"));
-		fireEvent.change(screen.getByLabelText(/Expiry date/), { target: { value: "2099-12-31" } });
+		fireEvent.change(screen.getByLabelText(/Expiry date/), { target: { value: "2037-12-31" } });
 		fireEvent.change(screen.getByLabelText(/IP binding/), { target: { value: "10.10.10.111, 10.0.0.0/24" } });
 		await submit();
 		await screen.findByText(KEY);
@@ -160,7 +180,7 @@ describe("ApiKeyModal", () => {
 				accessLists: "hidden",
 				certificates: "manage",
 			},
-			expiresOn: Math.floor(new Date(2099, 11, 31, 23, 59, 59).getTime() / 1000),
+			expiresOn: Math.floor(new Date(2037, 11, 31, 23, 59, 59).getTime() / 1000),
 			allowedIps: ["10.10.10.111", "10.0.0.0/24"],
 		});
 	});

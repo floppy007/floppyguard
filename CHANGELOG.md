@@ -5,6 +5,36 @@ This project diverges from upstream nginx-proxy-manager starting at v1.0.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.8.2] - 2026-12-30
+
+Fixes from a two pass review of 2.8.0 and 2.8.1. No high or medium findings, none in the security of the API keys. No database migration. Agent script stays at 1.6.1.
+
+### English
+
+#### Fixed
+
+- **Redirections and 404 hosts:** if the certificate of a new host cannot be issued, the host is removed again, as proxy hosts already did. Before, a half created host stayed behind and blocked the domain.
+- While the first certificate of a new host is being requested, other changes to that host are refused with a clear message.
+- **Cloudflare DNS:** saving `meta` without the Cloudflare block keeps the block. Before, FloppyGuard forgot its DNS records and they stayed at Cloudflare for good. Switching it off is done with `enabled: false`.
+- Switching Cloudflare DNS off on a disabled host removes the records right away, and deleting a host also removes records that could not be removed earlier.
+- If creating a proxy host fails, a DNS record that was made by hand and taken over gets its previous proxy status, TTL and comment back.
+- **API keys:** the expiry date ends at 17 January 2038 in the dialog, with a readable message. Later dates failed with a server error on PostgreSQL.
+- The API key list is up to date right after changes to users and their permissions.
+- Screen readers announce why an expiry date or IP address of an API key is refused.
+
+### Deutsch
+
+#### Behoben
+
+- **Weiterleitungen und 404-Hosts:** Lässt sich das Zertifikat eines neuen Hosts nicht ausstellen, wird der Host wieder entfernt, wie bisher schon bei Proxy-Hosts. Vorher blieb ein halb angelegter Host stehen und blockierte die Domain.
+- Solange das erste Zertifikat eines neuen Hosts angefordert wird, werden andere Änderungen an diesem Host mit einer klaren Meldung abgelehnt.
+- **Cloudflare-DNS:** Wird `meta` ohne den Cloudflare-Block gespeichert, bleibt der Block erhalten. Vorher vergaß FloppyGuard seine DNS-Einträge, und sie blieben dauerhaft bei Cloudflare stehen. Abgeschaltet wird mit `enabled: false`.
+- Wird Cloudflare-DNS bei einem deaktivierten Host abgeschaltet, verschwinden die Einträge sofort. Beim Löschen eines Hosts werden auch Einträge entfernt, bei denen das vorher nicht gelang.
+- Scheitert das Anlegen eines Proxy-Hosts, bekommt ein von Hand angelegter und übernommener DNS-Eintrag seinen vorherigen Proxy-Status, seine TTL und seinen Kommentar zurück.
+- **API-Schlüssel:** Das Ablaufdatum endet im Dialog am 17. Januar 2038, mit einer lesbaren Meldung. Spätere Daten führten auf PostgreSQL zu einem Serverfehler.
+- Die Liste der API-Schlüssel ist nach Änderungen an Benutzern und deren Rechten sofort aktuell.
+- Screenreader lesen vor, warum ein Ablaufdatum oder eine IP-Adresse eines API-Schlüssels abgelehnt wird.
+
 ## [2.8.1] - 2026-12-28
 
 No database migration. Agent script stays at 1.6.1.

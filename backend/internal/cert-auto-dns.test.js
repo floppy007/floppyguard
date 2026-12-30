@@ -480,6 +480,67 @@ describe("Cloudflare sync reports only records it created", () => {
 	});
 });
 
+describe("adopted hand-made Cloudflare records after a failed create", () => {
+	const url = `/client/v4/zones/${"f".repeat(32)}/dns_records/${"c".repeat(32)}`;
+	/** One hand-made A record at a stubbed Cloudflare; returns the record as it is after the failed create. */
+	const failedCreate = async (t, handMade, meanwhile = {}) => {
+		writeSettings({ api_token: SETTINGS_TOKEN, ipv4: "203.0.113.5" });
+		const record = {
+			id: "c".repeat(32),
+			type: "A",
+			name: "n.example.com",
+			content: "203.0.113.5",
+			ttl: 1,
+			...handMade,
+		};
+		t.mock.method(globalThis, "fetch", async (target, options = {}) => {
+			const { pathname } = new URL(target);
+			let result = record;
+			if (pathname === "/client/v4/zones") result = [{ id: "f".repeat(32), name: "example.com" }];
+			else if (pathname.endsWith("/dns_records")) result = [{ ...record }];
+			else assert.equal(pathname, url);
+			if (options.method === "PUT") Object.assign(record, JSON.parse(options.body));
+			return { ok: true, status: 200, json: async () => ({ success: true, result }) };
+		});
+		const qb = {
+			insertAndFetch: async (d) => ({ id: 73, ...d }),
+			where: () => qb,
+			patch: async () => 1,
+			deleteById: async () => 1,
+		};
+		t.mock.method(proxyHostModel, "query", () => qb);
+		t.mock.method(internalNginx, "assertSafeHostFields", () => {});
+		t.mock.method(internalNginx, "deleteConfig", async () => {});
+		t.mock.method(internalNginx, "reload", async () => {});
+		t.mock.method(internalHost, "assertHostnamesFree", async () => {});
+		t.mock.method(cloudflareDns, "resolveActor", async () => admin);
+		let adopted;
+		t.mock.method(internalCertificate, "createQuickCertificate", async () => {
+			adopted = { ...record };
+			Object.assign(record, meanwhile);
+			throw new errs.ValidationError("no cert");
+		});
+		const meta = { cloudflare_dns: { enabled: true, proxied: !handMade.proxied } };
+		const body = { domain_names: ["n.example.com"], forward_host: "10.0.0.1", certificate_id: "new", meta };
+		await assert.rejects(() => internalProxyHost.create(access, body), /no cert/);
+		assert.equal(adopted.proxied, !handMade.proxied);
+		assert.equal(adopted.comment, "Managed by FloppyGuard");
+		return record;
+	};
+
+	for (const proxied of [true, false]) {
+		it(`sets proxied=${proxied}, TTL and comment back`, async (t) => {
+			const record = await failedCreate(t, { proxied, comment: "mine", ttl: proxied ? 1 : 300 });
+			assert.deepEqual([record.proxied, record.comment, record.ttl], [proxied, "mine", proxied ? 1 : 300]);
+		});
+	}
+
+	it("leaves a record alone that someone changed in the meantime", async (t) => {
+		const record = await failedCreate(t, { proxied: true, comment: null }, { comment: "changed by hand" });
+		assert.deepEqual([record.proxied, record.comment], [false, "changed by hand"]);
+	});
+});
+
 describe("certbot calls report a readable 400", () => {
 	it("HTTP challenge: certbot stderr becomes a ValidationError", async (t) => {
 		t.mock.method(utils, "execFile", async () => {
@@ -542,7 +603,10 @@ describe("SSL options of a host created together with its certificate", () => {
 				Object.assign(row, p);
 				return 1;
 			},
-			deleteById: async () => 1,
+			deleteById: async () => {
+				row = null;
+				return 1;
+			},
 		};
 		t.mock.method(model, "query", () => qb);
 		t.mock.method(cloudflareDns, "resolveActor", async () => admin);
@@ -575,11 +639,8 @@ describe("SSL options of a host created together with its certificate", () => {
 			assert.deepEqual(pickSsl(r.nginx), allOn);
 			// no redirect to https while there is no certificate yet
 			assert.equal(r.whileIssuing.ssl_forced, false);
-			// the 404 host writes its audit entry before the certificate is requested
-			if (kind[1] !== internalDeadHost) {
-				assert.equal(r.audit.certificate_id, 137);
-				assert.deepEqual(pickSsl(r.audit), allOn);
-			}
+			assert.equal(r.audit.certificate_id, 137);
+			assert.deepEqual(pickSsl(r.audit), allOn);
 		});
 
 		it(`${kind[0]}: options that were not requested stay off, HSTS needs force SSL`, async (t) => {
@@ -599,15 +660,17 @@ describe("SSL options of a host created together with its certificate", () => {
 			assert.equal(r.nginx.hsts_enabled, false);
 		});
 
-		it(`${kind[0]}: a failed certificate never leaves force SSL on`, async (t) => {
+		it(`${kind[0]}: a failed certificate leaves neither the host nor a "created" audit entry behind`, async (t) => {
 			const r = await createHost(
 				t,
 				kind,
 				{ certificate_id: "new", ...allOn },
 				new errs.ValidationError("no cert"),
 			);
-			assert.equal(r.row.ssl_forced, false);
+			assert.equal(r.whileIssuing.id, 80);
+			assert.equal(r.row, null);
 			assert.equal(r.nginx, undefined);
+			assert.equal(r.audit, undefined);
 		});
 	}
 });

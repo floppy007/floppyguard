@@ -189,7 +189,7 @@
 		"defaultMessage": "A key gives a script or another system access to selected sections."
 	},
 	"api-keys.error.expires": {
-		"defaultMessage": "The expiry date must be today or later."
+		"defaultMessage": "The expiry date must be between today and {max}."
 	},
 	"api-keys.error.ip": {
 		"defaultMessage": "Not a valid IP address or network: {entry}"

@@ -62,7 +62,7 @@
   "api-keys.created.usage": "À utiliser comme en-tête HTTP à chaque appel de l'API :",
   "api-keys.empty": "Aucune clé API",
   "api-keys.empty.hint": "Une clé donne à un script ou à un autre système l'accès à des sections choisies.",
-  "api-keys.error.expires": "La date d'expiration doit être aujourd'hui ou plus tard.",
+  "api-keys.error.expires": "La date d'expiration doit être comprise entre aujourd'hui et le {max}.",
   "api-keys.error.ip": "Adresse IP ou réseau non valide : {entry}",
   "api-keys.error.ip-count": "Au plus {max} entrées.",
   "api-keys.error.name": "Veuillez saisir un nom.",

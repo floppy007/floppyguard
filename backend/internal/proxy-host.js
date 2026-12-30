@@ -58,10 +58,14 @@ const internalProxyHost = {
 			})
 			.then((row) => {
 				if (createCertificate) {
-					return internalProxyHost.issueCertificateForNewHost(access, row, data).then((issued) => {
-						_.assign(thisData, issued.patch);
-						return issued.row;
-					});
+					return internalHost
+						.whileIssuing("proxy_host", row.id, () =>
+							internalProxyHost.issueCertificateForNewHost(access, row, data),
+						)
+						.then((issued) => {
+							_.assign(thisData, issued.patch);
+							return issued.row;
+						});
 				}
 				return row;
 			})
@@ -104,7 +108,7 @@ const internalProxyHost = {
 	 * Zertifikat holen und verknüpfen. Scheitert das Zertifikat, wird der Host vollständig zurückgenommen: seine
 	 * nginx-Konfiguration (die certificate.create() beim Wiedereinschalten der betroffenen Hosts schreiben kann),
 	 * die Datenbankzeile und die in diesem Lauf NEU angelegten Cloudflare-Records. Von Hand angelegte Records,
-	 * die nur übernommen wurden, bleiben stehen. Ein Cloudflare-Fehler allein bricht nicht ab (die Domain kann
+	 * die nur übernommen wurden, bekommen ihren vorherigen Stand zurück. Ein Cloudflare-Fehler allein bricht nicht ab (die Domain kann
 	 * woanders verwaltet werden und trotzdem hierher zeigen); er wird der Zertifikats-Fehlermeldung angehängt.
 	 *
 	 * @param {Access} access
@@ -117,11 +121,12 @@ const internalProxyHost = {
 		let actor = null;
 		let dnsError = null;
 		const created = {};
+		const adopted = [];
 		try {
 			const dnsConfig = row.meta?.cloudflare_dns || row.meta?.cloudflareDns;
 			if (dnsConfig?.enabled) {
 				actor = await cloudflareDns.resolveActor(access);
-				current = await cloudflareDns.syncProxyHost(row, actor, { created });
+				current = await cloudflareDns.syncProxyHost(row, actor, { created, adopted });
 				const synced = current.meta?.cloudflare_dns || current.meta?.cloudflareDns;
 				if (synced?.status === "error") dnsError = synced.error;
 			}
@@ -134,7 +139,7 @@ const internalProxyHost = {
 			await proxyHostModel.query().where({ id: row.id }).patch(patch);
 			return { row: current, patch };
 		} catch (err) {
-			await internalProxyHost.rollbackNewHost(access, row, actor, created);
+			await internalProxyHost.rollbackNewHost(access, row, actor, created, adopted);
 			logger.warn(
 				`Proxy host #${row.id} (${(thisData.domain_names || []).join(", ")}) was not created: ${err.message}`,
 			);
@@ -146,24 +151,15 @@ const internalProxyHost = {
 	},
 
 	/**
-	 * Rücknahme eines gescheiterten Anlegens; jeder Schritt einzeln, damit ein Fehler beim Aufräumen den
-	 * eigentlichen Fehler nicht verdeckt.
+	 * Rücknahme eines gescheiterten Anlegens samt der dabei angelegten Cloudflare-Records; ein Fehler beim
+	 * Aufräumen verdeckt den eigentlichen Fehler nicht.
 	 */
-	rollbackNewHost: async (access, row, actor, created) => {
-		try {
-			await internalNginx.deleteConfig("proxy_host", row, true);
-			await internalNginx.reload();
-		} catch (cleanupErr) {
-			logger.warn(`Proxy host #${row.id}: nginx cleanup after a failed create: ${cleanupErr.message}`);
-		}
-		try {
-			await proxyHostModel.query().deleteById(row.id);
-		} catch (cleanupErr) {
-			logger.error(`Proxy host #${row.id} could not be removed after a failed create: ${cleanupErr.message}`);
-		}
+	rollbackNewHost: async (access, row, actor, created, adopted) => {
+		await internalNginx.removeNewHost(proxyHostModel, "proxy_host", row);
 		try {
 			const who = actor || (await cloudflareDns.resolveActor(access));
 			await cloudflareDns.removeCreatedRecords(row, who, created);
+			await cloudflareDns.restoreAdoptedRecords(row, who, adopted);
 		} catch (cleanupErr) {
 			logger.warn(`Proxy host #${row.id}: Cloudflare cleanup after a failed create: ${cleanupErr.message}`);
 		}
@@ -189,6 +185,7 @@ const internalProxyHost = {
 
 		return access
 			.can("proxy_hosts:update", thisData.id)
+			.then(() => internalHost.assertNotIssuing("proxy_host", thisData.id))
 			.then(() => internalNginx.assertSafeHostFields("proxy_host", thisData))
 			.then(() => internalHost.assertHostnamesFree(thisData.domain_names, "proxy", thisData.id))
 			.then(() => {
@@ -268,8 +265,13 @@ const internalProxyHost = {
 					})
 					.then((row) => {
 						if (!row.enabled) {
-							// No need to add nginx config if host is disabled
-							return row;
+							// No need to add nginx config if host is disabled, but DNS that was
+							// switched off is still removed at Cloudflare
+							if (cloudflareDns.dnsInputs(row).config?.enabled !== false) return row;
+							return cloudflareDns
+								.resolveActor(access)
+								.then((actor) => cloudflareDns.syncProxyHost(row, actor))
+								.then((synced) => _.omit(internalHost.cleanRowCertificateMeta(synced), omissions()));
 						}
 						// Configure nginx
 						return internalNginx.configure(proxyHostModel, "proxy_host", row).then(async (new_meta) => {
@@ -337,6 +339,7 @@ const internalProxyHost = {
 	delete: (access, data) => {
 		return access
 			.can("proxy_hosts:delete", data.id)
+			.then(() => internalHost.assertNotIssuing("proxy_host", data.id))
 			.then(() => {
 				return internalProxyHost.get(access, { id: data.id });
 			})
@@ -387,6 +390,7 @@ const internalProxyHost = {
 	enable: (access, data) => {
 		return access
 			.can("proxy_hosts:update", data.id)
+			.then(() => internalHost.assertNotIssuing("proxy_host", data.id))
 			.then(() => {
 				return internalProxyHost.get(access, {
 					id: data.id,
@@ -438,6 +442,7 @@ const internalProxyHost = {
 	disable: (access, data) => {
 		return access
 			.can("proxy_hosts:update", data.id)
+			.then(() => internalHost.assertNotIssuing("proxy_host", data.id))
 			.then(() => {
 				return internalProxyHost.get(access, { id: data.id });
 			})

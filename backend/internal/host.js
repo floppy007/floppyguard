@@ -9,7 +9,34 @@ import deadHostModel from "../models/dead_host.js";
 import proxyHostModel from "../models/proxy_host.js";
 import redirectionHostModel from "../models/redirection_host.js";
 
+// Hosts, deren erstes Zertifikat gerade ausgestellt wird. Ein Prozess, deshalb genügt der Speicher.
+const issuing = new Set();
+
 const internalHost = {
+	/**
+	 * Stellt das Zertifikat eines eben angelegten Hosts aus. Scheitert es, verschwindet der Host wieder; deshalb
+	 * weist assertNotIssuing() bis dahin jede andere Änderung an ihm ab, sie ginge sonst mit verloren.
+	 *
+	 * @param {string}   hostType
+	 * @param {number}   id
+	 * @param {Function} issue  Ausstellung samt Rücknahme
+	 */
+	whileIssuing: async (hostType, id, issue) => {
+		const key = `${hostType}:${id}`;
+		issuing.add(key);
+		try {
+			return await issue();
+		} finally {
+			issuing.delete(key);
+		}
+	},
+
+	assertNotIssuing: (hostType, id) => {
+		if (issuing.has(`${hostType}:${id}`)) {
+			throw new errs.ValidationError("The certificate of this host is being requested, please try again in a moment");
+		}
+	},
+
 	/**
 	 * Prüft, ob der Anfragende das Zertifikat sehen (und damit verwenden) darf:
 	 * Admins und Benutzer mit Sichtbarkeit "all" jedes, alle anderen nur

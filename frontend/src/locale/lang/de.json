@@ -62,7 +62,7 @@
   "api-keys.created.usage": "Verwendung als HTTP-Kopfzeile bei jedem API-Aufruf:",
   "api-keys.empty": "Noch keine API-Schlüssel",
   "api-keys.empty.hint": "Ein Schlüssel gibt einem Skript oder einem anderen System Zugriff auf ausgewählte Bereiche.",
-  "api-keys.error.expires": "Das Ablaufdatum muss heute oder später sein.",
+  "api-keys.error.expires": "Das Ablaufdatum muss zwischen heute und dem {max} liegen.",
   "api-keys.error.ip": "Keine gültige IP-Adresse und kein gültiges Netz: {entry}",
   "api-keys.error.ip-count": "Höchstens {max} Einträge.",
   "api-keys.error.name": "Bitte einen Namen eingeben.",

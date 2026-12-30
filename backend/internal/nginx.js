@@ -868,6 +868,30 @@ const internalNginx = {
 	},
 
 	/**
+	 * Nimmt einen eben angelegten Host zurück, dessen Zertifikat nicht ausgestellt wurde: nginx-Konfiguration
+	 * (certificate.create() kann sie beim Wiedereinschalten der betroffenen Hosts schreiben) und Datenbankzeile.
+	 * Jeder Schritt einzeln, damit ein Fehler beim Aufräumen den eigentlichen Fehler nicht verdeckt.
+	 *
+	 * @param   {Object}  model
+	 * @param   {String}  host_type
+	 * @param   {Object}  host
+	 * @returns {Promise}
+	 */
+	removeNewHost: async (model, host_type, host) => {
+		try {
+			await internalNginx.deleteConfig(host_type, host, true);
+			await internalNginx.reload();
+		} catch (err) {
+			logger.warn(`${host_type} #${host.id}: nginx cleanup after a failed create: ${err.message}`);
+		}
+		try {
+			await model.query().deleteById(host.id);
+		} catch (err) {
+			logger.error(`${host_type} #${host.id} could not be removed after a failed create: ${err.message}`);
+		}
+	},
+
+	/**
 	 * @param   {String}  host_type
 	 * @param   {Object}  [host]
 	 * @returns {Promise}

@@ -47,6 +47,22 @@ const internalDeadHost = {
 
 		const row = await deadHostModel.query().insertAndFetch(thisData).then(utils.omitRow(omissions()));
 
+		if (createCertificate) {
+			await internalHost.whileIssuing("dead_host", row.id, async () => {
+				try {
+					const cert = await internalCertificate.createQuickCertificate(access, data);
+
+					// link the new cert; the single re-fetch/configure below picks it up
+					const patch = internalHost.newCertificatePatch(data, cert.id);
+					await deadHostModel.query().where({ id: row.id }).patch(patch);
+					_.assign(thisData, patch);
+				} catch (err) {
+					await internalNginx.removeNewHost(deadHostModel, "dead_host", row);
+					throw err;
+				}
+			});
+		}
+
 		// Add to audit log
 		await internalAuditLog.add(access, {
 			action: "created",
@@ -54,13 +70,6 @@ const internalDeadHost = {
 			object_id: row.id,
 			meta: thisData,
 		});
-
-		if (createCertificate) {
-			const cert = await internalCertificate.createQuickCertificate(access, data);
-
-			// link the new cert; the single re-fetch/configure below picks it up
-			await deadHostModel.query().where({ id: row.id }).patch(internalHost.newCertificatePatch(data, cert.id));
-		}
 
 		// re-fetch with cert
 		const freshRow = await internalDeadHost.get(access, {
@@ -95,6 +104,7 @@ const internalDeadHost = {
 		}
 
 		await access.can("dead_hosts:update", data.id);
+		internalHost.assertNotIssuing("dead_host", data.id);
 		internalNginx.assertSafeHostFields("dead_host", data);
 
 		await internalHost.assertHostnamesFree(data.domain_names, "dead", data.id);
@@ -200,6 +210,7 @@ const internalDeadHost = {
 	 */
 	delete: async (access, data) => {
 		await access.can("dead_hosts:delete", data.id);
+		internalHost.assertNotIssuing("dead_host", data.id);
 		const row = await internalDeadHost.get(access, { id: data.id });
 		if (!row?.id) {
 			throw new errs.ItemNotFoundError(data.id);
@@ -232,6 +243,7 @@ const internalDeadHost = {
 	 */
 	enable: async (access, data) => {
 		await access.can("dead_hosts:update", data.id);
+		internalHost.assertNotIssuing("dead_host", data.id);
 		const row = await internalDeadHost.get(access, {
 			id: data.id,
 			expand: ["certificate", "owner"],
@@ -271,6 +283,7 @@ const internalDeadHost = {
 	 */
 	disable: async (access, data) => {
 		await access.can("dead_hosts:update", data.id);
+		internalHost.assertNotIssuing("dead_host", data.id);
 		const row = await internalDeadHost.get(access, { id: data.id });
 		if (!row?.id) {
 			throw new errs.ItemNotFoundError(data.id);

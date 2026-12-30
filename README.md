@@ -7,7 +7,7 @@
 > Nginx reverse proxy manager with WireGuard VPN management, a topology map of the VPN, remote agents and a hardened host-based runtime.
 
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.8.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.8.2-blue.svg)](CHANGELOG.md)
 [![CI](https://github.com/floppy007/floppyguard/actions/workflows/ci.yml/badge.svg)](https://github.com/floppy007/floppyguard/actions/workflows/ci.yml)
 
 ## What FloppyGuard is for
@@ -203,7 +203,7 @@ curl -H "Authorization: Bearer $FG_TOKEN" http://<hub>:81/api/tokens   # name, e
 
 A key reaches `/api/nginx/*` with the rights chosen for it, limited by the current rights of its owner. Everything else answers 403. A wrong, revoked or expired key and a request from an address that is not allowed answer 401. To test a key, call `GET /api/tokens`; `GET /api/` is the public health check and answers any caller. Changing your password does not revoke your keys; disabling or deleting the user does.
 
-`PUT /api/nginx/proxy-hosts/{id}` changes only the fields you send. `meta` is one field and is replaced as a whole: read the host first and send the complete `meta` back, for example to switch the country filter (`meta.geo_filter`).
+`PUT /api/nginx/proxy-hosts/{id}` changes only the fields you send. `meta` is one field and is replaced as a whole: read the host first and send the complete `meta` back, for example to switch the country filter (`meta.geo_filter`). Only the Cloudflare DNS block stays when it is missing, switch it off with `meta.cloudflare_dns.enabled: false`.
 
 A key does not act as an administrator for Cloudflare either: it uses the token from Settings -> Cloudflare only if that token is released for all users.
 
