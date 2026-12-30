@@ -13,20 +13,22 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const FLOOR = {
-	backend: { liquidjs: "10.26.0", "basic-ftp": "6.2.4", lodash: "4.18.1", "express-fileupload": "1.6.0" },
-	frontend: { "react-router": "7.18.5", "react-router-dom": "7.18.5" },
+	backend: { liquidjs: "10.26.0", "basic-ftp": "6.2.4", lodash: "4.18.1", "express-fileupload": "1.6.0", mysql2: "3.25.0", minimatch: "11.0.25", semver: "7.8.6", "js-yaml": "4.3.3" },
+	frontend: { "react-router": "7.18.5", "react-router-dom": "7.18.5", parse5: "8.1.1", ws: "8.23.2" },
 	test: {
 		lodash: "4.18.1",
-		axios: "1.20.0",
+		axios: "1.22.0",
 		"brace-expansion": "5.0.12",
 		"cross-spawn": "7.1.0",
 		"follow-redirects": "1.16.2",
-		glob: "14.0.6",
-		minimatch: "11.0.8",
+		glob: "15.0.5",
+		"js-yaml": "4.3.3",
+		minimatch: "11.0.25",
+		semver: "7.8.6",
 		"serialize-javascript": "7.1.3",
 		systeminformation: "5.33.16",
-		tar: "8.0.0",
-		ws: "7.5.14",
+		tar: "8.2.1",
+		ws: "7.5.15",
 	},
 };
 

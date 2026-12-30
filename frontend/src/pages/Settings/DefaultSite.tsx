@@ -19,11 +19,13 @@ export default function DefaultSite() {
 		setIsSubmitting(true);
 		setErrorMsg(null);
 
+		// The API only accepts a real URL here, so an empty or hidden, half typed target is left out.
+		const redirect = values.value === "redirect" ? values.redirect : data?.meta?.redirect;
 		const payload = {
 			id: "default-site",
 			value: values.value,
 			meta: {
-				redirect: values.redirect,
+				...(redirect ? { redirect } : {}),
 				html: values.html,
 			},
 		};

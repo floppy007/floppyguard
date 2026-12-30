@@ -5,6 +5,46 @@ This project diverges from upstream nginx-proxy-manager starting at v1.0.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.8.3] - 2026-12-30
+
+Security updates of nine dependencies and a fix for the default site setting. No database migration. Agent script stays at 1.6.1.
+
+### English
+
+#### Security
+
+- **mysql2 3.24.6 -> 3.25.0** (GHSA-f763-mv98-7rv9). SQL injection was possible if the MySQL or MariaDB server runs with the SQL mode `NO_BACKSLASH_ESCAPES`. This mode is off by default. If you turned it on, update now.
+- **parse5 7.3.0 -> 8.1.1** (GHSA-wp8c-jm64-5g84), used by the code editor in the web interface. Certain broken Unicode characters in an editor field crashed the page in the browser. The server was not affected.
+- **tar 8.0.4 -> 8.2.3**, used only to install a test tool. It is not part of a FloppyGuard installation.
+- **minimatch 11.0.9 -> 11.0.31** (GHSA-p9q2-3w37-w9wr, GHSA-3924-r96c-gp9w) and **semver 7.7.3 -> 7.8.6** (GHSA-rfgr-cjwv-66j6). Crafted patterns could cause high CPU load.
+- **js-yaml 4.3.2 -> 4.3.3** (GHSA-2xrw-5p2q-h55j). A crafted YAML file could use up CPU or memory.
+- **axios 1.21.1 -> 1.23.0** (GHSA-26pv-57r2-4g6r), used only by the test tooling.
+- **ws 8.21.0 -> 8.23.2 and 7.5.14 -> 7.5.15** (GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234) and **glob 14.0.6 -> 15.0.5** (GHSA-ph72-6qx5-m2gq, GHSA-c2rc-mfgr-7g6v, GHSA-hp5p-9wvv-f553), also used only for tests.
+
+#### Fixed
+
+- **Settings -> Default site** can be saved again when no redirect target is set. Until now, saving failed with error 400.
+
+mysql2 stays at 3.25.0 on purpose. From 3.26 on, logging in to MySQL 8 without TLS can fail.
+
+### Deutsch
+
+#### Sicherheit
+
+- **mysql2 3.24.6 -> 3.25.0** (GHSA-f763-mv98-7rv9). Läuft der MySQL- oder MariaDB-Server mit dem SQL-Modus `NO_BACKSLASH_ESCAPES`, war SQL-Injection möglich. Dieser Modus ist standardmäßig aus. Wer ihn eingeschaltet hat, sollte sofort aktualisieren.
+- **parse5 7.3.0 -> 8.1.1** (GHSA-wp8c-jm64-5g84), genutzt vom Code-Editor der Oberfläche. Bestimmte fehlerhafte Unicode-Zeichen in einem Editorfeld ließen die Seite im Browser abstürzen. Der Server war nicht betroffen.
+- **tar 8.0.4 -> 8.2.3**, wird nur bei der Installation eines Testwerkzeugs gebraucht und gehört nicht zu einer FloppyGuard-Installation.
+- **minimatch 11.0.9 -> 11.0.31** (GHSA-p9q2-3w37-w9wr, GHSA-3924-r96c-gp9w) und **semver 7.7.3 -> 7.8.6** (GHSA-rfgr-cjwv-66j6). Präparierte Muster konnten hohe CPU-Last verursachen.
+- **js-yaml 4.3.2 -> 4.3.3** (GHSA-2xrw-5p2q-h55j). Eine präparierte YAML-Datei konnte CPU oder Speicher aufbrauchen.
+- **axios 1.21.1 -> 1.23.0** (GHSA-26pv-57r2-4g6r), wird nur von den Testwerkzeugen genutzt.
+- **ws 8.21.0 -> 8.23.2 und 7.5.14 -> 7.5.15** (GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234) und **glob 14.0.6 -> 15.0.5** (GHSA-ph72-6qx5-m2gq, GHSA-c2rc-mfgr-7g6v, GHSA-hp5p-9wvv-f553), ebenfalls nur für Tests.
+
+#### Behoben
+
+- **Einstellungen -> Standardseite** lässt sich wieder speichern, wenn kein Weiterleitungsziel eingetragen ist. Bisher kam dabei Fehler 400.
+
+mysql2 bleibt absichtlich bei 3.25.0. Ab 3.26 kann die Anmeldung an MySQL 8 ohne TLS scheitern.
+
 ## [2.8.2] - 2026-12-30
 
 Fixes from a two pass review of 2.8.0 and 2.8.1. No high or medium findings, none in the security of the API keys. No database migration. Agent script stays at 1.6.1.
