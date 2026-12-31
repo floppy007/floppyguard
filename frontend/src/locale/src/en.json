@@ -332,6 +332,9 @@
 	"cert-problems.badge.failed": {
 		"defaultMessage": "renewal failed"
 	},
+	"cert-problems.badge.not_loaded": {
+		"defaultMessage": "renewed, not loaded"
+	},
 	"cert-problems.dismiss": {
 		"defaultMessage": "Hide for this session"
 	},
@@ -346,6 +349,12 @@
 	},
 	"cert-problems.more": {
 		"defaultMessage": "and {count} more"
+	},
+	"cert-problems.nginx": {
+		"defaultMessage": "nginx configuration is invalid, do not restart nginx"
+	},
+	"cert-problems.not_loaded": {
+		"defaultMessage": "Certificate renewed, but not loaded: {name}"
 	},
 	"cert-problems.open": {
 		"defaultMessage": "View certificates"
@@ -1714,6 +1723,12 @@
 	},
 	"settings.notifications.event.cert-failed.hint": {
 		"defaultMessage": "On the first failure, then at most once a day – plus an all-clear once it works again."
+	},
+	"settings.notifications.event.nginx-config": {
+		"defaultMessage": "nginx configuration invalid"
+	},
+	"settings.notifications.event.nginx-config.hint": {
+		"defaultMessage": "Checked every hour. Mail on the first error, then at most once a day, plus an all-clear."
 	},
 	"settings.notifications.events": {
 		"defaultMessage": "When to notify?"

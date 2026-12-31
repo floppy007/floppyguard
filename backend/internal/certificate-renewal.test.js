@@ -15,6 +15,8 @@ const root = path.join(tmp, "opt-le");
 const etc = path.join(tmp, "etc-le");
 process.env.NPM_LETSENCRYPT_ROOT = root;
 process.env.NPM_CERTBOT_CONFIG_DIR = etc;
+process.env.FG_CERT_STATE = path.join(tmp, "cert-state.json");
+process.env.FG_NOTIFY_CONFIG = path.join(tmp, "notifications.json");
 
 const { default: utils } = await import("../lib/utils.js");
 const {
@@ -169,6 +171,56 @@ describe("nginx reload after a renewal", () => {
 			assert.equal(calls, 2);
 		} finally {
 			internalNginx.reload = orig;
+			internalCertificate.reloadPending = false;
+		}
+	});
+});
+
+describe("renewal run while the nginx configuration is broken", () => {
+	it("renews each certificate once, sends one mail, loads them later", async (t) => {
+		const { default: internalNginx } = await import("./nginx.js");
+		const { default: alerts } = await import("./cert-alerts.js");
+		const { default: certificateModel } = await import("../models/certificate.js");
+		const { default: auditLog } = await import("./audit-log.js");
+		const { default: notifications } = await import("./notifications.js");
+		const certs = [1, 2, 3].map((id) => ({ id, provider: "letsencrypt", nice_name: `d${id}.example`, meta: { dns_challenge: true }, expires_on: "2020-01-01 00:00:00" }));
+		const mails = [];
+		let broken = true;
+		let issued = 0;
+		t.mock.method(notifications, "send", async (m) => {
+			mails.push(m.subject);
+			return { ok: true };
+		});
+		t.mock.method(auditLog, "add", async () => {});
+		t.mock.method(internalNginx, "reload", async () => {
+			if (broken) throw new Error("[emerg] a duplicate default server");
+		});
+		t.mock.method(internalCertificate, "get", async (_a, { id }) => certs.find((c) => c.id === id));
+		t.mock.method(internalCertificate, "renewLetsEncryptSslWithDnsChallenge", async () => issued++);
+		t.mock.method(internalCertificate, "getCertificateInfoFromFile", async () => ({ dates: { to: 4000000000 } }));
+		t.mock.method(certificateModel, "query", () => {
+			const q = {
+				where: () => q,
+				andWhere: () => q,
+				// biome-ignore lint/suspicious/noThenProperty: stands in for an awaitable query builder
+				then: (ok, fail) => Promise.resolve(certs.filter((c) => c.expires_on < "2030")).then(ok, fail),
+				patchAndFetchById: async (id, d) => Object.assign(certs.find((c) => c.id === id), d),
+			};
+			return q;
+		});
+		try {
+			await internalCertificate.processExpiringHosts();
+			await internalCertificate.processExpiringHosts();
+			assert.equal(issued, 3, "no certificate is requested twice");
+			assert.deepEqual(mails, ["Zertifikat erneuert, aber nicht geladen: d1.example und 2 weitere"]);
+			assert.equal(internalCertificate.renewFailures.size, 0);
+			assert.equal(alerts.hasNotLoaded(), true);
+			broken = false;
+			await internalCertificate.processExpiringHosts();
+			assert.equal(mails.length, 2);
+			assert.match(mails[1], /wieder in Ordnung/);
+			assert.equal(alerts.hasNotLoaded(), false);
+		} finally {
 			internalCertificate.reloadPending = false;
 		}
 	});

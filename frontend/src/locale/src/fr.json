@@ -332,6 +332,9 @@
 	"cert-problems.badge.failed": {
 		"defaultMessage": "échec du renouvellement"
 	},
+	"cert-problems.badge.not_loaded": {
+		"defaultMessage": "renouvelé, non chargé"
+	},
 	"cert-problems.dismiss": {
 		"defaultMessage": "Masquer pour cette session"
 	},
@@ -346,6 +349,12 @@
 	},
 	"cert-problems.more": {
 		"defaultMessage": "et {count} autre(s)"
+	},
+	"cert-problems.nginx": {
+		"defaultMessage": "Configuration nginx invalide, ne pas redémarrer nginx"
+	},
+	"cert-problems.not_loaded": {
+		"defaultMessage": "Certificat renouvelé, mais non chargé : {name}"
 	},
 	"cert-problems.open": {
 		"defaultMessage": "Voir les certificats"
@@ -1699,6 +1708,12 @@
 	},
 	"settings.notifications.event.cert-failed.hint": {
 		"defaultMessage": "Au premier échec, puis au plus une fois par jour."
+	},
+	"settings.notifications.event.nginx-config": {
+		"defaultMessage": "Configuration nginx invalide"
+	},
+	"settings.notifications.event.nginx-config.hint": {
+		"defaultMessage": "Vérifiée toutes les heures. E-mail à la première erreur, puis au plus une fois par jour."
 	},
 	"settings.notifications.events": {
 		"defaultMessage": "Quand notifier ?"

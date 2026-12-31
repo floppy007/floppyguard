@@ -281,6 +281,38 @@ const withConfigLock = (fn) => {
 // `nginx -t` holds the lock: do not let a hung run block every later save.
 const NGINX_TEST_TIMEOUT_MS = 120000;
 
+// Every conf the backend writes goes below this directory. A copy of the backend that runs with its own
+// DATA_DIR (tests, preview) must never write into the live nginx directory.
+const nginxDir = () => process.env.FG_NGINX_DIR || `${process.env.DATA_DIR || "/data"}/nginx`;
+
+/**
+ * Finds `listen ... default_server` statements for port 80 on all addresses in the output of `nginx -T`.
+ * nginx allows only one of them per address, a second one makes the whole configuration invalid.
+ *
+ * @param   {String} dump
+ * @returns {String[]} the files that contain one
+ */
+const findHttpDefaultServers = (dump) => {
+	const files = new Set();
+	for (const part of String(dump).split(/^# configuration file /m).slice(1)) {
+		const eol = part.indexOf("\n");
+		const file = part.slice(0, eol).replace(/:$/, "");
+		for (const { name, args } of tokenizeNginxStatements(part.slice(eol + 1))) {
+			if (name !== "listen" || !args.slice(1).some((a) => a === "default_server" || a === "default")) continue;
+			if (/^(?:(?:\*|0\.0\.0\.0|\[::\]):)?80$|^(?:\*|0\.0\.0\.0|\[::\])$/.test(args[0])) files.add(file);
+		}
+	}
+	return [...files];
+};
+
+/** The message of a failed `nginx -t` without timestamp and process id, so equal causes compare equal. */
+export const nginxErrorText = (err) =>
+	String(err?.message || err?.previous?.message || err || "unbekannter Fehler")
+		.replace(/\d{4}\/\d\d\/\d\d \d\d:\d\d:\d\d (\[\w+\]) \d+#\d+: /g, "$1 ")
+		.replace(/\s*nginx: configuration file \S+ test failed\s*/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+
 const internalNginx = {
 	/**
 	 * Run every render-time safety gate on the user-supplied fields that are
@@ -551,6 +583,13 @@ const internalNginx = {
 		return utils.execFile("/usr/sbin/nginx", ["-t", "-g", "error_log off;"], { timeout: NGINX_TEST_TIMEOUT_MS });
 	},
 
+	/** The complete configuration as nginx reads it (`nginx -T`); rejects when it is invalid. */
+	dump: () =>
+		utils.execFile("/usr/sbin/nginx", ["-T", "-g", "error_log off;"], {
+			timeout: NGINX_TEST_TIMEOUT_MS,
+			maxBuffer: 64 * 1024 * 1024,
+		}),
+
 	/**
 	 * @returns {Promise}
 	 */
@@ -574,9 +613,9 @@ const internalNginx = {
 	 */
 	getConfigName: (host_type, host_id) => {
 		if (host_type === "default") {
-			return "/data/nginx/default_host/site.conf";
+			return `${nginxDir()}/default_host/site.conf`;
 		}
-		return `/data/nginx/${internalNginx.getFileFriendlyHostType(host_type)}/${host_id}.conf`;
+		return `${nginxDir()}/${internalNginx.getFileFriendlyHostType(host_type)}/${host_id}.conf`;
 	},
 
 	/**
@@ -736,6 +775,7 @@ const internalNginx = {
 
 			// Set the IPv6 setting for the host
 			host.ipv6 = internalNginx.ipv6Enabled();
+			if (nice_host_type === "default") host.default_www = `${nginxDir()}/default_www`;
 
 			locationsPromise
 				.then(() => {
@@ -765,6 +805,47 @@ const internalNginx = {
 	},
 
 	/**
+	 * Puts the default site of the settings live. Nothing is reloaded before `nginx -t` accepted the result;
+	 * otherwise the previous files are put back and the call rejects with the reason.
+	 *
+	 * @param   {Object}  row  the default-site setting as it shall be
+	 * @returns {Promise}
+	 */
+	applyDefaultSite: async (row) => {
+		const conf = internalNginx.getConfigName("default");
+		const page = `${nginxDir()}/default_www/index.html`;
+		const files = [conf, page].map((file) => ({ file, before: fs.existsSync(file) ? fs.readFileSync(file) : null }));
+
+		try {
+			for (const { file } of files) fs.mkdirSync(dirname(file), { recursive: true });
+			fs.rmSync(conf, { force: true });
+			if (row.value !== "congratulations") {
+				// Without our own file: does the base configuration already own port 80?
+				const others = findHttpDefaultServers(await internalNginx.dump());
+				if (others.length) {
+					throw new errs.ValidationError(
+						`Port 80 hat schon einen Standardserver in ${others.join(", ")}. Ein zweiter würde die nginx-Konfiguration ungültig machen. Mit dieser Grundkonfiguration geht nur die Auswahl „Willkommensseite“.`,
+					);
+				}
+			}
+			if (row.value === "html") fs.writeFileSync(page, row.meta.html, { encoding: "utf8" });
+			await internalNginx.generateConfig("default", row);
+			await internalNginx.test();
+			await internalNginx.reloadTested();
+		} catch (err) {
+			for (const { file, before } of files) {
+				if (before === null) fs.rmSync(file, { force: true });
+				else fs.writeFileSync(file, before);
+			}
+			logger.error(`Default site not changed: ${err.message}`);
+			if (err instanceof errs.ValidationError) throw err;
+			throw new errs.ValidationError(
+				`nginx hat die Standardseite abgelehnt, der vorherige Stand bleibt aktiv: ${nginxErrorText(err).slice(0, 600)}`,
+			);
+		}
+	},
+
+	/**
 	 * This generates a temporary nginx config listening on port 80 for the domain names listed
 	 * in the certificate setup. It allows the letsencrypt acme challenge to be requested by letsencrypt
 	 * when requesting a certificate without having a hostname set up already.
@@ -778,7 +859,7 @@ const internalNginx = {
 
 		return new Promise((resolve, reject) => {
 			let template = null;
-			const filename = `/data/nginx/temp/letsencrypt_${certificate.id}.conf`;
+			const filename = `${nginxDir()}/temp/letsencrypt_${certificate.id}.conf`;
 
 			try {
 				template = fs.readFileSync(`${__dirname}/../templates/letsencrypt-request.conf`, { encoding: "utf8" });
@@ -836,7 +917,7 @@ const internalNginx = {
 	 * @returns {Promise}
 	 */
 	deleteLetsEncryptRequestConfig: (certificate) => {
-		const config_file = `/data/nginx/temp/letsencrypt_${certificate.id}.conf`;
+		const config_file = `${nginxDir()}/temp/letsencrypt_${certificate.id}.conf`;
 		return new Promise((resolve /*, reject*/) => {
 			internalNginx.deleteFile(config_file);
 			resolve();
@@ -1140,6 +1221,8 @@ for (const name of [
 	"deleteConfig",
 	"renameConfigAsError",
 	"generateConfig",
+	"applyDefaultSite",
+	"dump",
 	"generateLetsEncryptRequestConfig",
 	"deleteLetsEncryptRequestConfig",
 	"test",
@@ -1161,4 +1244,5 @@ export const _testExports = {
 	assertHostRelationsLoaded,
 	streamUpstreamHost,
 	withConfigLock,
+	findHttpDefaultServers,
 };

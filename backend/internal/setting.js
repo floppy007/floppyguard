@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import errs from "../lib/error.js";
 import { SAFE_HTTP_URL_REGEX } from "../lib/safe-url.js";
 import settingModel from "../models/setting.js";
@@ -70,54 +69,27 @@ const internalSetting = {
 					}
 				}
 
-				return settingModel.query().where({ id: data.id }).patch(data);
-			})
-			.then(() => {
-				return internalSetting.get(access, {
-					id: data.id,
-				});
-			})
-			.then((row) => {
-				if (row.id === "default-site") {
-					// write the html if we need to
-					if (row.value === "html") {
-						fs.writeFileSync("/data/nginx/default_www/index.html", row.meta.html, { encoding: "utf8" });
-					}
-
-					// Configure nginx
-					return internalNginx
-						.deleteConfig("default")
-						.then(() => {
-							return internalNginx.generateConfig("default", row);
-						})
-						.then(() => {
-							return internalNginx.test();
-						})
-						.then(() => {
-							return internalNginx.reload();
-						})
-						.then(() => {
-							return row;
-						})
-						.catch((/*err*/) => {
-							return internalNginx
-								.deleteConfig("default")
-								.then(() => {
-									return internalNginx.test();
-								})
-								.then(() => {
-									return internalNginx.reload();
-								})
-								.catch((/*recoveryErr*/) => {
-									// Recovery itself failed - fall through to the error below
-								})
-								.then(() => {
-									throw new errs.ValidationError("Could not reconfigure Nginx. Please check logs.");
-								});
-						});
+				if (data.id !== "default-site") {
+					return settingModel.query().where({ id: data.id }).patch(data);
 				}
-				return row;
-			});
+				// nginx first: a rejected default site must not end up in the database
+				const before = { ...row };
+				return internalNginx.applyDefaultSite({ ...row, ...data }).then(() =>
+					settingModel
+						.query()
+						.where({ id: data.id })
+						.patch(data)
+						.catch((err) =>
+							internalNginx
+								.applyDefaultSite(before)
+								.catch(() => {})
+								.then(() => {
+									throw err;
+								}),
+						),
+				);
+			})
+			.then(() => internalSetting.get(access, { id: data.id }));
 	},
 
 	/**

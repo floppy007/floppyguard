@@ -1,6 +1,7 @@
 import express from "express";
 import internalAuditLog from "../internal/audit-log.js";
 import internalCertAlerts from "../internal/cert-alerts.js";
+import internalNginxCheck from "../internal/nginx-check.js";
 import internalNotifications from "../internal/notifications.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
 import rateLimit from "../lib/express/rate-limit.js";
@@ -58,6 +59,6 @@ router
 	.options((_, res) => res.sendStatus(204))
 	.all(jwtdecode())
 	.all(requireAdmin())
-	.get(wrap(async (_req, res) => res.status(200).send({ certificates: await internalCertAlerts.problems() })));
+	.get(wrap(async (_req, res) => res.status(200).send({ certificates: await internalCertAlerts.problems(), nginx: internalNginxCheck.problem() })));
 
 export default router;

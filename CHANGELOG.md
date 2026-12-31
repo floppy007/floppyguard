@@ -5,6 +5,48 @@ This project diverges from upstream nginx-proxy-manager starting at v1.0.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.8.4] - 2026-12-31
+
+An invalid default site can no longer block nginx, and mails about certificates name the real cause. No database migration. Agent script stays at 1.6.1.
+
+### English
+
+#### Fixed
+
+- **Settings -> Default site** never creates a second default server for port 80. If the base configuration already has one, saving is refused and the message names the file. In that case only the welcome page can be selected.
+- A default site that nginx rejects is not saved. The previous files stay in place and the page shows the message from nginx.
+- The custom HTML page can be saved even if the folder for it does not exist yet.
+- A warning bar below the header no longer squeezes the layout and cuts off the page.
+- A certificate that was renewed but not loaded by nginx is no longer reported as a failed renewal. It is not requested again, only the reload is retried every hour, also after a restart.
+
+#### Changed
+
+- Certificates with the same cause are reported in one mail, and so is the all-clear.
+
+#### Added
+
+- FloppyGuard checks the nginx configuration every hour. If it is invalid, a warning appears at the top of the page and a mail is sent, at most once a day. The mail can be switched off under Settings -> Notifications.
+- `DATA_DIR` now also applies to the nginx files that the backend writes (`FG_NGINX_DIR` overrides it). A test copy with its own data folder no longer writes to the live nginx folder.
+
+### Deutsch
+
+#### Behoben
+
+- **Einstellungen -> Standardseite** legt nie einen zweiten Standardserver für Port 80 an. Hat die Grundkonfiguration schon einen, wird das Speichern abgelehnt und die Meldung nennt die Datei. Dann lässt sich nur die Willkommensseite wählen.
+- Eine Standardseite, die nginx ablehnt, wird nicht gespeichert. Die bisherigen Dateien bleiben, und die Seite zeigt die Meldung von nginx.
+- Die eigene HTML-Seite lässt sich auch speichern, wenn ihr Ordner noch fehlt.
+- Eine Warnleiste unter der Kopfzeile staucht das Layout nicht mehr und schneidet die Seite nicht mehr ab.
+- Ein erneuertes, von nginx aber nicht geladenes Zertifikat gilt nicht mehr als fehlgeschlagene Erneuerung. Es wird nicht noch einmal angefordert, nur das Laden wird stündlich wiederholt, auch nach einem Neustart.
+
+#### Geändert
+
+- Zertifikate mit gleicher Ursache stehen in einer gemeinsamen Mail, ebenso die Entwarnung.
+
+#### Neu
+
+- FloppyGuard prüft die nginx-Konfiguration stündlich. Ist sie fehlerhaft, erscheint oben auf der Seite eine Warnung, und es geht höchstens einmal am Tag eine Mail raus. Abschalten lässt sie sich unter Einstellungen -> Benachrichtigungen.
+- `DATA_DIR` gilt jetzt auch für die nginx-Dateien, die das Backend schreibt (`FG_NGINX_DIR` hat Vorrang). Eine Testkopie mit eigenem Datenordner schreibt nicht mehr in den echten nginx-Ordner.
+
 ## [2.8.3] - 2026-12-30
 
 Security updates of nine dependencies and a fix for the default site setting. No database migration. Agent script stays at 1.6.1.

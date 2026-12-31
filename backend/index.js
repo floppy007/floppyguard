@@ -5,6 +5,7 @@ import internalAgent from "./internal/agent.js";
 import internalCertificate from "./internal/certificate.js";
 import internalGeoFilter from "./internal/geo-filter.js";
 import internalIpRanges from "./internal/ip_ranges.js";
+import internalNginxCheck from "./internal/nginx-check.js";
 import internalSiteIsolation from "./internal/site-isolation.js";
 import internalWireGuard from "./internal/wireguard.js";
 import { global as logger } from "./logger.js";
@@ -41,6 +42,7 @@ async function appStart() {
 		.then(() => {
 			startAttempt = 0;
 			internalCertificate.initTimer();
+			internalNginxCheck.initTimer();
 			internalIpRanges.initTimer();
 			internalGeoFilter.refresh().catch(() => {});
 			internalGeoFilter.initTimer();

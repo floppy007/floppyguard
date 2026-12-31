@@ -363,6 +363,7 @@ export default function Notifications() {
 							[
 								["certFailed", "settings.notifications.event.cert-failed"],
 								["certExpiring", "settings.notifications.event.cert-expiring"],
+								["nginxConfig", "settings.notifications.event.nginx-config"],
 							] as const
 						).map(([key, label]) => (
 							<div key={key} className="list-group-item d-flex align-items-center gap-3">

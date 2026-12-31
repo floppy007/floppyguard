@@ -15,7 +15,7 @@ export interface NotificationSettings {
 		hasPassword: boolean;
 	};
 	recipients: string[];
-	events: { certFailed: boolean; certExpiring: boolean };
+	events: { certFailed: boolean; certExpiring: boolean; nginxConfig: boolean };
 	expiringDays: number;
 }
 
@@ -30,11 +30,17 @@ export interface CertProblem {
 	provider: string;
 	expiresOn: string | null;
 	daysLeft: number | null;
-	kind: "expired" | "failed" | "expiring";
+	kind: "expired" | "failed" | "not_loaded" | "expiring";
 	error: string | null;
 	failures: number;
 	since: number | null;
 	nextAttempt: number | null;
+}
+
+export interface Problems {
+	certificates: CertProblem[];
+	/** `nginx -t` fails: changes are not applied and a restart would take every site down */
+	nginx: { error: string; since: number } | null;
 }
 
 export async function getNotifications(): Promise<NotificationSettings> {
@@ -49,6 +55,6 @@ export async function testNotifications(to?: string): Promise<{ ok: boolean; mes
 	return await api.post({ url: "/notifications/test", data: { to } });
 }
 
-export async function getCertProblems(): Promise<{ certificates: CertProblem[] }> {
+export async function getCertProblems(): Promise<Problems> {
 	return await api.get({ url: "/notifications/problems" });
 }

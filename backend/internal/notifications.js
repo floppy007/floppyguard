@@ -17,7 +17,7 @@ export const DEFAULTS = Object.freeze({
 	enabled: false,
 	smtp: { host: "", port: 465, security: "ssl", user: "", from_name: "FloppyGuard", from_address: "" },
 	recipients: [],
-	events: { cert_failed: true, cert_expiring: true },
+	events: { cert_failed: true, cert_expiring: true, nginx_config: true },
 	expiring_days: 14,
 	app_url: "",
 });
@@ -97,7 +97,11 @@ export const validate = (input, existing) => {
 		app_url: appUrl,
 		smtp,
 		recipients,
-		events: { cert_failed: input.events?.cert_failed !== false, cert_expiring: input.events?.cert_expiring !== false },
+		events: {
+			cert_failed: input.events?.cert_failed !== false,
+			cert_expiring: input.events?.cert_expiring !== false,
+			nginx_config: input.events?.nginx_config !== false,
+		},
 		expiring_days: days,
 	};
 	if (out.enabled) {
@@ -223,7 +227,7 @@ const internalNotifications = {
 
 	/**
 	 * Mail an alle Empfänger. Wirft nie; meldet { ok, message }.
-	 * `event` (cert_failed/cert_expiring) wird gegen die Ereignis-Schalter geprüft, `force` übergeht `enabled`.
+	 * `event` (cert_failed/cert_expiring/nginx_config) wird gegen die Ereignis-Schalter geprüft, `force` übergeht `enabled`.
 	 */
 	send: async ({ subject, title, intro, rows, level, action, event, to, force = false, transport }) => {
 		const cfg = readRaw();

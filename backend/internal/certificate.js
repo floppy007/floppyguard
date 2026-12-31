@@ -22,7 +22,7 @@ import internalCertAlerts from "./cert-alerts.js";
 import cloudflareDns from "./cloudflare-dns.js";
 import { readRaw as readCloudflareSettings, settingsToken } from "./cloudflare-settings.js";
 import internalHost from "./host.js";
-import internalNginx from "./nginx.js";
+import internalNginx, { nginxErrorText } from "./nginx.js";
 
 const letsencryptConfig = "/etc/letsencrypt/cli.ini";
 const certbotCommand = "/opt/certbot/bin/certbot";
@@ -463,12 +463,23 @@ const internalCertificate = {
 	// reload succeeds; reported by the health check (GET /api).
 	reloadPending: false,
 
+	/** The alert state is only bookkeeping: an unwritable state file must not break a renewal. */
+	noteAlert: (fn) => {
+		try {
+			fn();
+		} catch (err) {
+			logger.error(`Zertifikats-Zustand nicht gespeichert: ${err.message}`);
+		}
+	},
+
 	/** Retry a pending nginx reload (see reloadPending). Never throws. */
 	retryPendingReload: async () => {
-		if (!internalCertificate.reloadPending) return;
+		// Also when only the recorded state says so: another reload may have cleared the flag meanwhile
+		if (!internalCertificate.reloadPending && !internalCertAlerts.hasNotLoaded()) return;
 		try {
 			await internalNginx.reload();
 			internalCertificate.reloadPending = false;
+			internalCertificate.noteAlert(() => internalCertAlerts.recordReloaded());
 			logger.info("Pending nginx reload after a certificate renewal succeeded — renewed certificates are served now");
 		} catch (err) {
 			logger.error(
@@ -484,6 +495,8 @@ const internalCertificate = {
 		internalCertificate.recoverAllStaleRenewalBackups();
 		try {
 			internalCertificate.renewFailures = internalCertAlerts.restoreFailures();
+			// Still not loaded before the restart: a later nginx start may have loaded it, one reload settles it
+			internalCertificate.reloadPending = internalCertAlerts.hasNotLoaded();
 		} catch (err) {
 			logger.warn(`Zustand der Zertifikats-Erneuerung nicht lesbar: ${err.message}`);
 		}
@@ -502,7 +515,10 @@ const internalCertificate = {
 	processExpiringHosts: () => {
 		if (!internalCertificate.intervalProcessing) {
 			internalCertificate.intervalProcessing = true;
-			internalCertificate.retryPendingReload();
+			const reloadRetried = internalCertAlerts
+				.reconcile()
+				.catch((err) => logger.error(`Zertifikats-Zustand nicht abgeglichen: ${err.message}`))
+				.then(() => internalCertificate.retryPendingReload());
 			logger.info(
 				`Renewing SSL certs expiring within ${internalCertificate.renewBeforeExpirationBy[0]} ${internalCertificate.renewBeforeExpirationBy[1]} ...`,
 			);
@@ -512,11 +528,14 @@ const internalCertificate = {
 				.format("YYYY-MM-DD HH:mm:ss");
 
 			// Fetch all the letsencrypt certs from the db that will expire within the configured threshold
-			certificateModel
-				.query()
-				.where("is_deleted", 0)
-				.andWhere("provider", "letsencrypt")
-				.andWhere("expires_on", "<", expirationThreshold)
+			return reloadRetried
+				.then(() =>
+					certificateModel
+						.query()
+						.where("is_deleted", 0)
+						.andWhere("provider", "letsencrypt")
+						.andWhere("expires_on", "<", expirationThreshold),
+				)
 				.then((certificates) => {
 					if (!certificates?.length) {
 						return null;
@@ -553,6 +572,12 @@ const internalCertificate = {
 									internalCertificate.renewFailures.delete(certificate.id);
 								})
 								.catch((err) => {
+									// Renewed, only not loaded yet: renew() recorded it, the reload is retried
+									// every run. No back-off, and never ask Let's Encrypt again for it.
+									if (err.certificateRenewed) {
+										internalCertificate.renewFailures.delete(certificate.id);
+										return;
+									}
 									// Don't want to stop the train here, just log the error
 									const failures =
 										(internalCertificate.renewFailures.get(certificate.id)?.failures || 0) + 1;
@@ -562,15 +587,21 @@ const internalCertificate = {
 										`Renewal of certificate #${certificate.id} failed (${failures}x), next attempt ${new Date(nextAttempt).toISOString()}: ${err.message}`,
 									);
 									// Warnung in der App + Mail (Einstellungen → Benachrichtigungen); darf den Lauf nie stoppen
-									return internalCertAlerts
-										.onFailure(certificate, err, failures, nextAttempt)
-										.catch((alertErr) => logger.error(`Zertifikats-Warnung fehlgeschlagen: ${alertErr.message}`));
+									internalCertificate.noteAlert(() =>
+										internalCertAlerts.recordFailure(certificate, err, failures, nextAttempt),
+									);
 								}),
 						);
 					});
 
 					return sequence;
 				})
+				// One mail per cause after the whole run, not one per certificate
+				.then(() =>
+					internalCertAlerts
+						.flushMails()
+						.catch((alertErr) => logger.error(`Zertifikats-Mail fehlgeschlagen: ${alertErr.message}`)),
+				)
 				.then(() => {
 					logger.info("Completed SSL cert renew process");
 					internalCertificate.intervalProcessing = false;
@@ -936,6 +967,8 @@ const internalCertificate = {
 		await certificateModel.query().where("id", row.id).patch({
 			is_deleted: 1,
 		});
+		internalCertificate.renewFailures.delete(row.id);
+		internalCertificate.noteAlert(() => internalCertAlerts.forget(row.id));
 
 		// Add to audit log
 		row.meta = internalCertificate.cleanMeta(row.meta);
@@ -1410,11 +1443,7 @@ const internalCertificate = {
 				})
 				.then(utils.omitRow(omissions()));
 
-			// Fehlerzustand löschen, ggf. Entwarnung mailen (gilt auch für manuelles Erneuern)
 			internalCertificate.renewFailures.delete(certificate.id);
-			await internalCertAlerts
-				.onSuccess(updatedCertificate)
-				.catch((alertErr) => logger.error(`Zertifikats-Entwarnung fehlgeschlagen: ${alertErr.message}`));
 
 			// Add to audit log
 			await internalAuditLog.add(access, {
@@ -1433,12 +1462,26 @@ const internalCertificate = {
 				// expires_on is already >30 days out, so the timer would not select
 				// this cert again: keep retrying the reload instead (retryPendingReload)
 				internalCertificate.reloadPending = true;
+				internalCertificate.noteAlert(() => internalCertAlerts.recordNotLoaded(updatedCertificate, err));
 				logger.error(
 					`Certificate #${certificate.id} renewed, but nginx reload failed — nginx still serves the old certificate until the next successful reload (retried every timer run): ${err.message}`,
 				);
-				throw new error.ConfigurationError(
-					`Zertifikat erneuert (gültig bis ${updatedCertificate.expires_on}), aber nginx konnte nicht neu geladen werden: ${err.message}`,
+				const notLoaded = new error.ConfigurationError(
+					`Zertifikat erneuert (gültig bis ${moment(updatedCertificate.expires_on).format("DD.MM.YYYY")}), aber nginx konnte nicht neu geladen werden: ${nginxErrorText(err)}`,
 				);
+				notLoaded.certificateRenewed = true;
+				throw notLoaded;
+			}
+
+			// Fehlerzustand löschen, ggf. Entwarnung mailen. Im automatischen Lauf geht sie gesammelt am Ende raus.
+			internalCertificate.noteAlert(() => {
+				internalCertAlerts.recordSuccess(updatedCertificate);
+				internalCertAlerts.recordReloaded();
+			});
+			if (!internalCertificate.intervalProcessing) {
+				internalCertAlerts
+					.flushMails()
+					.catch((alertErr) => logger.error(`Zertifikats-Entwarnung fehlgeschlagen: ${alertErr.message}`));
 			}
 
 			return updatedCertificate;

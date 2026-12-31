@@ -1,7 +1,12 @@
+/* Header, any number of warning bars and the footer keep their height, SiteContainer takes the rest. */
 .page {
-	display: grid;
-	grid-template-rows: auto minmax(0, 1fr) auto;
+	display: flex;
+	flex-direction: column;
 	min-height: 100vh;
 	height: 100vh;
 	overflow: hidden;
+}
+
+.page > * {
+	flex-shrink: 0;
 }
